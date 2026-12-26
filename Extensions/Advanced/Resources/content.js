@@ -177,6 +177,29 @@ function applyProcedural(rules) {
     }, 1000);
   }
   if (rules.some((rule) => typeof rule === "string" && /:matches-media\(/i.test(rule))) {
+    // Width/orientation usually coincides with resize, but prefers-color-scheme,
+    // contrast and reduced-motion do not. Listen to the exact media queries as
+    // well so those cosmetic rules re-evaluate when the system setting changes.
+    const attached = new Set();
+    for (const rule of rules) {
+      if (typeof rule !== "string") continue;
+      let pos = 0;
+      while (pos < rule.length) {
+        const index = rule.toLowerCase().indexOf(":matches-media(", pos);
+        if (index < 0) break;
+        const pseudo = readPseudoAt(rule, index);
+        if (!pseudo) break;
+        if (!attached.has(pseudo.arg)) {
+          attached.add(pseudo.arg);
+          try {
+            const query = window.matchMedia(pseudo.arg);
+            if (typeof query.addEventListener === "function") query.addEventListener("change", apply);
+            else query.addListener?.(apply);
+          } catch (_) {}
+        }
+        pos = pseudo.end;
+      }
+    }
     window.addEventListener("resize", apply, { passive: true });
   }
 }

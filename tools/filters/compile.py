@@ -2242,8 +2242,9 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     Safari's content-blocker regex syntax rejects counted repetition, alternation,
     lookahead, and escape classes. Those expressions are valid JavaScript regexes,
     so the Advanced extension can still enforce the fetch/XHR/script/ping/websocket,
-    image/media element, and document portions of these rules. Font/CSS/object
-    portions remain covered only when Safari can compile the original rule.
+    image/media/style/object element, worker-script, and document portions of these
+    rules. Font requests and requests inside workers remain covered only when Safari
+    can compile the original rule.
     """
     positive: list[dict] = []
     exceptions: list[dict] = []

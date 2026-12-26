@@ -1806,7 +1806,12 @@
 
   function typedRedirectReplacementUrl(resource, url, kind) {
     const payload = redirectReplacementPayload(resource, url);
-    const type = String(payload.type || "").toLowerCase();
+    let type = String(payload.type || "").toLowerCase();
+    const emptyText = type === "text/plain" && (!payload.body || payload.body.length === 0);
+    // `none`/`empty` are generic empty-text redirect resources. An empty body
+    // is also a valid no-op classic script, so do not downgrade those matches
+    // to a network error merely because the original resource type was text.
+    if (kind === "script" && emptyText) type = "text/javascript";
     const valid = (kind === "image" && type.startsWith("image/"))
       || (kind === "style" && type === "text/css")
       || ((kind === "subdocument" || kind === "object") && type === "text/html")
@@ -1815,7 +1820,7 @@
     if (!valid) return "";
     const key = `${kind}\n${resource}`;
     if (!typedRedirectReplacementUrls.has(key)) {
-      typedRedirectReplacementUrls.set(key, URL.createObjectURL(new Blob([payload.body], { type: payload.type })));
+      typedRedirectReplacementUrls.set(key, URL.createObjectURL(new Blob([payload.body], { type })));
     }
     return typedRedirectReplacementUrls.get(key);
   }
@@ -1824,7 +1829,12 @@
     if (!value) return "";
     const rules = networkBlockRules(value, "GET", kind);
     if (!rules.length) return "";
-    const resource = preferredRedirectEntry(rules)?.replacement || "";
+    // Once an independent hard block matched, conditional redirect-rule entries
+    // are also allowed to supply their substitute. They must not decide whether
+    // to block (that is why rules above excludes them), but after the block they
+    // are part of uBO's replacement selection exactly like direct redirects.
+    const redirectRules = networkRedirectRules(value, "GET", kind);
+    const resource = preferredRedirectEntry(redirectRules)?.replacement || "";
     const fallbackValue = typeof fallback === "function" ? fallback() : fallback;
     return (resource && typedRedirectReplacementUrl(resource, value, kind)) || fallbackValue;
   }
@@ -2007,8 +2017,20 @@
 
   const emptyStylesheetUrl = "data:text/css,";
 
+  function stylesheetLinkKind(node) {
+    // href is also used by icons, manifests, canonical links, preconnect and
+    // preload hints. Treating every link as a stylesheet can replace those
+    // unrelated resources with empty CSS, so only intercept real stylesheet
+    // loads (including stylesheet preloads).
+    const rel = String(node.getAttribute?.("rel") || "").toLowerCase().split(/\s+/).filter(Boolean);
+    if (!rel.length) return "";
+    if (rel.includes("stylesheet")) return "style";
+    if (rel.includes("preload") && String(node.getAttribute?.("as") || "").toLowerCase() === "style") return "style";
+    return "";
+  }
+
   function prepareStyleNetworkBlock(node) {
-    if (!(node instanceof HTMLLinkElement)) return;
+    if (!(node instanceof HTMLLinkElement) || !stylesheetLinkKind(node)) return;
     try {
       const href = node.getAttribute("href") || "";
       const replacement = href ? blockedReplacementUrl(href, "style", emptyStylesheetUrl) : "";
@@ -2024,7 +2046,9 @@
       enumerable: linkHrefDescriptor.enumerable,
       get() { return linkHrefDescriptor.get.call(this); },
       set(value) {
-        const replacement = blockedReplacementUrl(value, "style", emptyStylesheetUrl);
+        const replacement = stylesheetLinkKind(this)
+          ? blockedReplacementUrl(value, "style", emptyStylesheetUrl)
+          : "";
         return nativeLinkHrefSet.call(this, replacement || value);
       },
     });
@@ -2032,12 +2056,32 @@
   const nativeLinkSetAttribute = HTMLLinkElement.prototype.setAttribute;
   if (typeof nativeLinkSetAttribute === "function") {
     HTMLLinkElement.prototype.setAttribute = function ultimateBlockerLinkSetAttribute(name, value) {
-      if (String(name).toLowerCase() === "href") {
+      const lower = String(name).toLowerCase();
+      if (lower === "href" && stylesheetLinkKind(this)) {
         const replacement = blockedReplacementUrl(value, "style", emptyStylesheetUrl);
         if (replacement) return nativeLinkSetAttribute.call(this, "href", replacement);
       }
-      return nativeLinkSetAttribute.apply(this, arguments);
+      const result = nativeLinkSetAttribute.apply(this, arguments);
+      // Pages sometimes assign href before rel/as. Re-check when those decisive
+      // attributes arrive, while the browser is still preparing the load.
+      if (lower === "rel" || lower === "as") prepareStyleNetworkBlock(this);
+      return result;
     };
+  }
+
+  for (const property of ["rel", "as"]) {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, property);
+    const nativeSet = descriptor?.set;
+    if (!nativeSet || descriptor.configurable === false) continue;
+    Object.defineProperty(HTMLLinkElement.prototype, property, {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        nativeSet.call(this, value);
+        prepareStyleNetworkBlock(this);
+      },
+    });
   }
 
   function blockedObjectUrl(value) {
@@ -2258,7 +2302,7 @@
         const method = args[1]?.method || (typeof args[0] === "object" ? args[0]?.method : "") || "GET";
         const blockedFetchRules = networkBlockRules(url, method, "fetch");
         if (permissionNetworkDenied(url) || methodBlockRules(url, method, "fetch").length || blockedFetchRules.length) {
-          const replacementResource = preferredRedirectEntry(blockedFetchRules)?.replacement || "";
+          const replacementResource = preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || "";
           const blockedXmlKind = adXmlKind(url);
           const payload = replacementResource
             ? redirectReplacementPayload(replacementResource, url)
@@ -2522,7 +2566,7 @@
     const blockedRules = networkBlockRules(url, "GET", "script");
     const blocked = blockedRules.length > 0;
     if (!rules.length && !headerRules.length && !blocked) return null;
-    const replacement = preferredRedirectEntry(blockedRules)?.replacement || "";
+    const replacement = preferredRedirectEntry(networkRedirectRules(url, "GET", "script"))?.replacement || "";
     return { url, original: String(value), rules, headerRules, blocked, replacement, started: false, running: false, finished: false };
   }
 
@@ -2546,7 +2590,7 @@
       });
     };
     if (state.blocked) {
-      if (/^(?:noopjs|noop\.js)$/i.test(String(state.replacement || ""))) {
+      if (/^(?:noopjs|noop\.js|none|empty|noop\.txt|nooptext)$/i.test(String(state.replacement || ""))) {
         state.finished = true;
         if (noopScriptCompletionArmed.get(node) === state.url) return;
         noopScriptCompletionArmed.set(node, state.url);
@@ -3023,7 +3067,9 @@
     if (!adMediaRecoveryUrl(current)) return;
     if (target.dataset.ultimateBlockerMediaRecovered === current) return;
     target.dataset.ultimateBlockerMediaRecovered = current;
-    const replacement = noopMediaReplacementUrl(current);
+    const redirectResource = redirectReplacementFor(current, "media");
+    const replacement = (redirectResource && typedRedirectReplacementUrl(redirectResource, current, "media"))
+      || noopMediaReplacementUrl(current);
     try {
       target.setAttribute("src", replacement);
       media?.load?.();
@@ -3233,7 +3279,7 @@
     } catch (_) {}
     const blockedXhrRules = networkBlockRules(url, method, "fetch");
     if (permissionNetworkDenied(url) || methodBlockRules(url, method, "fetch").length || blockedXhrRules.length) {
-      const replacementResource = preferredRedirectEntry(blockedXhrRules)?.replacement || "";
+      const replacementResource = preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || "";
       const blockedXmlKind = adXmlKind(url);
       const replacement = replacementResource
         ? redirectReplacementUrl(replacementResource, url)
@@ -3456,6 +3502,32 @@
     });
     return undefined;
   };
+
+  // Dedicated and shared worker scripts are network requests outside the normal
+  // fetch/XHR pipeline. Safari often compiles simple worker-tracker rules, but
+  // regex-only rules need this MAIN-world guard. A blocked worker receives an
+  // empty successful script rather than a constructor exception so startup code
+  // that depends on the object does not stall the page.
+  for (const constructorName of ["Worker", "SharedWorker"]) {
+    const NativeWorkerConstructor = window[constructorName];
+    if (typeof NativeWorkerConstructor !== "function") continue;
+    window[constructorName] = new Proxy(NativeWorkerConstructor, {
+      construct(target, args) {
+        const value = args[0];
+        const blockedWorkerRules = networkBlockRules(value, "GET", "script");
+        if (permissionNetworkDenied(value) || methodBlockRules(value, "GET", "script").length || blockedWorkerRules.length) {
+          const resource = preferredRedirectEntry(networkRedirectRules(value, "GET", "script"))?.replacement || "noopjs";
+          const replacement = typedRedirectReplacementUrl(resource, value, "script")
+            || typedRedirectReplacementUrl("noopjs", value, "script");
+          if (replacement) {
+            args = [...args];
+            args[0] = replacement;
+          }
+        }
+        return Reflect.construct(target, args);
+      },
+    });
+  }
 
   const NativeWebSocket = window.WebSocket;
   if (typeof NativeWebSocket === "function") {
