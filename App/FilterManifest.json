@@ -1,26 +1,26 @@
 {
   "advanced": {
-    "bytes": 6627032,
+    "bytes": 6633941,
     "cspRules": 119,
-    "cssRules": 6167,
+    "cssRules": 6169,
     "headerBlockRules": 53,
-    "inlineRules": 410,
-    "methodBlockRules": 33,
+    "inlineRules": 411,
+    "methodBlockRules": 32,
     "navigationBlockRules": 242,
-    "networkBlockRules": 1668,
+    "networkBlockRules": 1667,
     "permissionRules": 9,
-    "proceduralRules": 7282,
+    "proceduralRules": 7290,
     "removeparamRules": 183,
-    "replaceRules": 77,
-    "rules": 41885,
-    "scriptletRules": 25385,
+    "replaceRules": 78,
+    "rules": 41905,
+    "scriptletRules": 25395,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17373626,
-      "rules": 111361,
+      "bytes": 17420931,
+      "rules": 111814,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -46,8 +46,8 @@
       ]
     },
     "Annoyances": {
-      "bytes": 15080809,
-      "rules": 63122,
+      "bytes": 15087983,
+      "rules": 63158,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -60,8 +60,8 @@
       ]
     },
     "Cosmetic": {
-      "bytes": 9265502,
-      "rules": 37975,
+      "bytes": 9267232,
+      "rules": 37980,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -88,8 +88,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 15574618,
-      "rules": 141327,
+      "bytes": 15515705,
+      "rules": 140817,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -100,8 +100,8 @@
       ]
     },
     "PrivacyPlus": {
-      "bytes": 15617388,
-      "rules": 147383,
+      "bytes": 15656149,
+      "rules": 147752,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -114,8 +114,8 @@
       ]
     },
     "Security": {
-      "bytes": 8712277,
-      "rules": 67107,
+      "bytes": 8638110,
+      "rules": 66572,
       "sources": [
         "phishing-filter.txt",
         "adguard-base.txt",
@@ -123,7 +123,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-26T09:34:41+00:00",
+  "generatedAt": "2026-12-26T10:30:47+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "a6c97f3f4309baf1c0ecdfc8e290712cffe0d7574a3f719c562a31bc627ab69b"
+  "rulesVersion": "aa0d8654a22583743c8727012a7d8609c3b532deaf63f35c358d5426b420fde1"
 }

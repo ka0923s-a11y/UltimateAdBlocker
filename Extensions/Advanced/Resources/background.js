@@ -289,7 +289,13 @@ function applyScriptlets(sender, host, ancestorHost = "") {
   return runAdvancedScripts(sender, entries, inline);
 }
 
+const SURROGATE_SCRIPTLET_ALIASES = new Map([
+  ["doubleclick_instream_ad_status.js", [{ name: "set-constant", args: ["google_ad_status", "1"] }]],
+  ["nobab2.js", [{ name: "prevent-bab", args: [] }]],
+]);
+
 const ON_DEMAND_SURROGATES = new Set([
+  ...SURROGATE_SCRIPTLET_ALIASES.keys(),
   "google-ima3",
   "google-ima3-dai",
   "googlesyndication_adsbygoogle.js",
@@ -321,9 +327,17 @@ const ON_DEMAND_SURROGATES = new Set([
 function applySurrogates(sender, host, names) {
   return nativeSettings(host).then((settings) => {
     if (settings.siteOff) return { ok: true, siteOff: true };
-    const scriptlets = [...new Set((Array.isArray(names) ? names : [])
-      .filter((name) => ON_DEMAND_SURROGATES.has(name)))]
-      .map((name) => ({ name, args: [] }));
+    const scriptlets = [];
+    const seen = new Set();
+    for (const name of new Set((Array.isArray(names) ? names : [])
+      .filter((item) => ON_DEMAND_SURROGATES.has(item)))) {
+      for (const scriptlet of SURROGATE_SCRIPTLET_ALIASES.get(name) || [{ name, args: [] }]) {
+        const key = JSON.stringify([scriptlet.name, scriptlet.args]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        scriptlets.push(scriptlet);
+      }
+    }
     if (!scriptlets.length) return { ok: true, empty: true };
     return runAdvancedScripts(sender, [{ scriptlets }], []);
   });

@@ -4080,7 +4080,7 @@
       // Match those case-aware boundaries without treating unrelated plugin
       // names such as `animation` as IMA merely because they contain "ima".
       || /(?:^|[-_.])(?:ima|vast|vmap|vpaid|freewheel)(?:[-_.]|$)/i.test(text)
-      || /(?:^|[a-z0-9])(?:Ima|Vast|Vmap|Vpaid|Freewheel)(?:$|[A-Z])/.test(text)
+      || /(?:^|[a-z0-9])(?:Ima|Vast|Vmap|Vpaid|Freewheel|Ads?|AdBreak|Commercial)(?:$|[A-Z])/.test(text)
       || /advertis/i.test(text)
       || /(?:^|[-_.])(?:ads?|adbreak|commercial)(?:[-_.]|$)/i.test(text);
   }
@@ -4095,6 +4095,173 @@
       }
     }
   }
+
+  function adPluginLike(value) {
+    if (!value || (typeof value !== "object" && typeof value !== "function")) return false;
+    const names = [
+      typeof value === "function" ? value.name : "",
+      value.name,
+      value.pluginName,
+      value.constructor?.name,
+    ];
+    return names.some((name) => name && (adVideoPluginKey(name) || /advertis/i.test(String(name))));
+  }
+
+  // Several players common on independent Asian and niche streaming sites pass
+  // advertising inventory in their constructor options rather than through a
+  // recognizable player-specific setup method. The scrub intentionally uses the
+  // strict inventory-key matcher above: generic constructor options often also
+  // contain `autoplay`, `muted`, or plugin configuration that must be preserved.
+  function scrubGenericPlayerOptions(options) {
+    if (!options || typeof options !== "object") return;
+    for (const key of Object.keys(options)) {
+      if (adInventoryConfigKey(key)) delete options[key];
+    }
+    if (Array.isArray(options.plugins)) {
+      options.plugins = options.plugins.filter((plugin) => !adPluginLike(plugin));
+    } else if (options.plugins && typeof options.plugins === "object") {
+      for (const key of Object.keys(options.plugins)) {
+        if (adVideoPluginKey(key)) delete options.plugins[key];
+      }
+    }
+    for (const nestedKey of ["video", "media", "source", "sources", "config", "player"]) {
+      const nested = options[nestedKey];
+      if (!nested || typeof nested !== "object" || Array.isArray(nested)) continue;
+      for (const key of Object.keys(nested)) {
+        if (adInventoryConfigKey(key)) delete nested[key];
+      }
+    }
+  }
+
+  const genericPlayerConstructorPatches = new WeakMap();
+  function patchGenericPlayerConstructor(playerConstructor) {
+    if (typeof playerConstructor !== "function") return playerConstructor;
+    const existingPatch = genericPlayerConstructorPatches.get(playerConstructor);
+    if (existingPatch) return existingPatch;
+    try {
+      const proxied = new Proxy(playerConstructor, {
+        apply(target, thisArg, args) {
+          try { scrubGenericPlayerOptions(args[0]); scrubGenericPlayerOptions(args[1]); } catch (_) {}
+          return Reflect.apply(target, thisArg, args);
+        },
+        construct(target, args, newTarget) {
+          try { scrubGenericPlayerOptions(args[0]); scrubGenericPlayerOptions(args[1]); } catch (_) {}
+          return Reflect.construct(target, args, newTarget);
+        },
+      });
+      genericPlayerConstructorPatches.set(playerConstructor, proxied);
+      genericPlayerConstructorPatches.set(proxied, proxied);
+      return proxied;
+    } catch (_) {
+      return playerConstructor;
+    }
+  }
+
+  function installGlobalObjectShield(name, patcher) {
+    let current = window[name];
+    const existing = Object.getOwnPropertyDescriptor(window, name);
+    if (existing && existing.configurable === false) {
+      try { window[name] = patcher(current); } catch (_) {}
+      return;
+    }
+    try {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        enumerable: existing ? existing.enumerable : true,
+        get() {
+          return current;
+        },
+        set(value) {
+          current = patcher(value);
+        },
+      });
+      if (current) window[name] = current;
+    } catch (_) {}
+  }
+
+  for (const constructorName of ["DPlayer", "Artplayer", "Aliplayer", "Player", "XGPlayer", "CKPlayer", "ckplayer", "TCPlayer"]) {
+    installGlobalObjectShield(constructorName, patchGenericPlayerConstructor);
+  }
+
+  function scrubYoutubeAdInventory(value, depth = 0, seen = new WeakSet()) {
+    if (!value || typeof value !== "object" || depth > 5 || seen.has(value)) return value;
+    seen.add(value);
+    for (const key of Object.keys(value)) {
+      if (/^(?:adPlacements|playerAds|adSlots|adBreaks|adSlotRenderer|instreamVideoAdRenderer)$/i.test(key)) {
+        delete value[key];
+        continue;
+      }
+      scrubYoutubeAdInventory(value[key], depth + 1, seen);
+    }
+    return value;
+  }
+
+  function installYoutubePlayerResponseShield() {
+    const host = location.hostname.toLowerCase();
+    if (!/(?:^|\.)(?:youtube|youtube-nocookie|youtubekids)\.com$/.test(host)) return;
+    try {
+      if (!("google_ad_status" in window)) {
+        Object.defineProperty(window, "google_ad_status", {
+          configurable: true,
+          writable: true,
+          value: 1,
+        });
+      }
+    } catch (_) {}
+    for (const name of ["ytInitialPlayerResponse", "playerResponse"]) {
+      installGlobalObjectShield(name, scrubYoutubeAdInventory);
+    }
+  }
+
+  const shakaPlayerConstructorPatches = new WeakMap();
+  const shakaConfiguredInstances = new WeakSet();
+  function patchShakaInstance(instance) {
+    if (!instance || typeof instance !== "object" || shakaConfiguredInstances.has(instance)) return instance;
+    const configure = instance.configure;
+    if (typeof configure !== "function") return instance;
+    try {
+      shakaConfiguredInstances.add(instance);
+      instance.configure = new Proxy(configure, {
+        apply(target, thisArg, args) {
+          try { scrubGenericPlayerOptions(args[0]); } catch (_) {}
+          return Reflect.apply(target, thisArg, args);
+        },
+      });
+    } catch (_) {}
+    return instance;
+  }
+
+  function patchShakaPlayerConstructor(playerConstructor) {
+    if (typeof playerConstructor !== "function") return playerConstructor;
+    const existingPatch = shakaPlayerConstructorPatches.get(playerConstructor);
+    if (existingPatch) return existingPatch;
+    try {
+      const proxied = new Proxy(playerConstructor, {
+        apply(target, thisArg, args) {
+          return patchShakaInstance(Reflect.apply(target, thisArg, args));
+        },
+        construct(target, args, newTarget) {
+          return patchShakaInstance(Reflect.construct(target, args, newTarget));
+        },
+      });
+      shakaPlayerConstructorPatches.set(playerConstructor, proxied);
+      shakaPlayerConstructorPatches.set(proxied, proxied);
+      return proxied;
+    } catch (_) {
+      return playerConstructor;
+    }
+  }
+
+  function patchShakaNamespace(namespace) {
+    if (!namespace || typeof namespace !== "object") return namespace;
+    try {
+      if (typeof namespace.Player === "function") namespace.Player = patchShakaPlayerConstructor(namespace.Player);
+    } catch (_) {}
+    return namespace;
+  }
+  installGlobalObjectShield("shaka", patchShakaNamespace);
+
+  installYoutubePlayerResponseShield();
 
   function scrubVideojsOptions(options) {
     if (!options || typeof options !== "object") return;
@@ -5450,7 +5617,7 @@
     if (!(node instanceof HTMLScriptElement)) return;
     const src = String(node.src || "");
     const noopScriptRedirect = networkRedirectRules(src, "GET", "script")
-      .some((entry) => /^(?:noopjs|noop\.js)$/i.test(String(entry.replacement || "")));
+      .some((entry) => /^(?:noopjs|noop\.js|noop\.txt|nooptext|empty|none)$/i.test(String(entry.replacement || "")));
     if (noopScriptRedirect) {
       // Safari's static blocker can only make parser-created scripts fail at
       // the network layer. A noop.js redirect is supposed to be a successful

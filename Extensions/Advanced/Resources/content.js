@@ -261,10 +261,12 @@ function surrogateScriptNames(node) {
     return src.includes("_dai") || src.includes("/dai/") ? ["google-ima3", "google-ima3-dai"] : ["google-ima3"];
   }
   if (src.includes("fuckadblock") || src.includes("blockadblock")) return ["fuckadblock.js-3.2.0", "prevent-bab"];
-  if (src.includes("adsbygoogle.js")) return ["googlesyndication_adsbygoogle.js"];
-  if ((src.includes("googletagservices.com") || src.includes("securepubads.g.doubleclick.net")) && src.includes("gpt.js")) return ["googletagservices_gpt.js"];
+  if (src.includes("instream/ad_status.js")) return ["doubleclick_instream_ad_status.js"];
+  if (src.includes("nobab2.js")) return ["nobab2.js"];
+  if ((src.includes("googletagservices.com") || src.includes("doubleclick.net") || src.includes("googlesyndication.com/tag/js/")) && src.includes("gpt.js")) return ["googletagservices_gpt.js"];
+  if (src.includes("googlesyndication.com/") || src.includes("adsbygoogle.js")) return ["googlesyndication_adsbygoogle.js"];
   if (src.includes("fwmrm.net") || src.includes("freewheel.tv") || /(?:^|[/_.-])(?:admanager|adspeakers)(?:\.min)?\.js(?:[?#]|$)/.test(src)) return ["freewheel-admanager"];
-  if (src.includes("googletagmanager.com/gtm.js")) return ["googletagmanager_gtm.js"];
+  if (src.includes("googletagmanager.com/gtm.js") || src.includes("googletagmanager.com/gtag/js")) return ["googletagmanager_gtm.js"];
   if (src.includes("google-analytics.com/analytics.js")) return ["google-analytics_analytics.js"];
   if (src.includes("google-analytics.com/ga.js")) return ["google-analytics_ga.js"];
   if (src.includes("amazon-adsystem.com/aax2/amzn_ads.js")) return ["amazon_ads.js"];

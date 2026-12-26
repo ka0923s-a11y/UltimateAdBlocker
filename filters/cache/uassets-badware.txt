@@ -6887,7 +6887,8 @@ msm-wroclaw.pl##+js(noeval-if, _0x)
 ||techsequire.com/getter.php$all
 ||trevsautomotive.com^$doc
 ||saltercapital.com.au^$doc
-##div[style="text-align:center;"]:has(> a[href="#"][onclick^="var t=document.getElementById('installCode');"], > a[href="#"][onclick^="var t=document.getElementById('crackCode');"])
+! https://github.com/uBlockOrigin/uAssets/commit/0728fc6135c902caaf5017e4c5476d6ca1fb5bfe#commitcomment-217176466
+! ##div[style="text-align:center;"]:has(> a[href="#"][onclick^="var t=document.getElementById('installCode');"], > a[href="#"][onclick^="var t=document.getElementById('crackCode');"])
 
 ! https://github.com/uBlockOrigin/uAssets/issues/35909
 ||tenies-online.uno^$doc
@@ -6902,3 +6903,10 @@ msm-wroclaw.pl##+js(noeval-if, _0x)
 ! https://github.com/uBlockOrigin/uAssets/issues/36027
 ! https://www.virustotal.com/gui/url/18af06835c2b924021dba145639b067bcdb0bc7ffff1f7f732c2532624707ddb
 ||noamaddons.st^$all
+
+! https://github.com/AdguardTeam/AdguardFilters/issues/250576
+||kastropolites.com^$all
+
+! https://github.com/uBlockOrigin/uAssets/issues/36042
+! https://www.virustotal.com/gui/url/93688614bba3784bebe95b489d75757ee7f1b5ebd49b2553c3b04face33d2799
+||villagernewsmod.net^$doc
