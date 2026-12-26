@@ -502,7 +502,9 @@ browser.runtime.onMessage.addListener((message, sender) => {
     return applyAdvanced(sender, normalizeHost(message.host), normalizeHost(message.ancestorHost));
   }
   if (message?.type === "clear-site-cache") {
-    nativeSettingsCache.delete(normalizeHost(message.host));
+    // Allowlist entries cover subdomains too, so one popup toggle can invalidate
+    // cached siteOff answers for many sibling hosts, not only the exact tab host.
+    nativeSettingsCache.clear();
     return syncVideoShieldContentScript().then(() => ({ ok: true }));
   }
   if (message?.type === "apply-scriptlets" && sender.tab) {

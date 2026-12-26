@@ -5,11 +5,9 @@
 set -e
 cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null 2>&1 || { echo "XcodeGen is required: brew install xcodegen"; exit 1; }
-if [ ! -d UltimateBlocker.xcodeproj ]; then
-  xcodegen generate -q
-else
-  echo "Using existing UltimateBlocker.xcodeproj (keeps signing settings). Delete it to regenerate."
-fi
+# Always regenerate: XcodeGen materializes the file list into the project, so reusing
+# an old project silently omits extension files added by newer source snapshots.
+xcodegen generate -q
 
 DEVICE="${1:-$(xcrun devicectl list devices 2>/dev/null | awk '/available \(paired\)/ && /physical/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]+$/) { print $i; exit } }')}"
 [ -n "$DEVICE" ] || { echo "No unlocked, paired iPhone/iPad found. Connect and unlock it, or pass its id."; exit 1; }

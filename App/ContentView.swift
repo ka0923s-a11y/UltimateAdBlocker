@@ -14,10 +14,15 @@ struct ContentView: View {
     @State private var youtubeSeen = UltimateBlockerSettings.youtubeLastSeen
     @State private var advancedSeen = UltimateBlockerSettings.advancedLastSeen
 
-    /// Extensions we can see are off. On iOS the YouTube extension's state can't be read, so it isn't counted.
-    private var offCount: Int { UltimateBlockerExtension.allCases.filter { states[$0] == .some(false) }.count }
+    /// Content blockers are the only iOS extensions whose state Safari exposes.
+    /// nil means "SafariServices could not answer", not "the user turned it off".
+    private var contentBlockerStates: [Bool?] {
+        UltimateBlockerExtension.allCases.filter(\.isContentBlocker).map { states[$0] ?? nil }
+    }
+    private var offCount: Int { contentBlockerStates.filter { $0 == false }.count }
+    private var unknownCount: Int { contentBlockerStates.filter { $0 == nil }.count }
     private var checked: Bool { !states.isEmpty }
-    private var allSet: Bool { checked && offCount == 0 }
+    private var allSet: Bool { checked && offCount == 0 && unknownCount == 0 }
     /// Nothing says the YouTube extension is off, but it has never run on a YouTube page either:
     /// it may be off (iOS can't tell us) or not allowed on youtube.com (no OS can).
     private var youtubeUnconfirmed: Bool {
@@ -37,7 +42,8 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
-                StatusHeader(checked: checked, offCount: offCount, youtubeUnconfirmed: youtubeUnconfirmed)
+                StatusHeader(checked: checked, offCount: offCount, unknownCount: unknownCount,
+                             youtubeUnconfirmed: youtubeUnconfirmed, advancedUnconfirmed: advancedUnconfirmed)
 
                 Section {
                     if allSet && !showSetup {
@@ -135,15 +141,22 @@ struct ContentView: View {
             return
         }
         reloading = true
+        // Rule compilation can take minutes on a phone. Show the independently
+        // collected enabled/disabled state first instead of holding the whole
+        // status screen hostage behind six multi-megabyte recompiles.
+        await refresh()
         let key = UltimateBlockerSettings.rulesLoadedVersionsKey
         repeat {
             reloadAgain = false
             var versions = UltimateBlockerSettings.store.dictionary(forKey: key) as? [String: String] ?? [:]
             for ext in UltimateBlockerExtension.allCases where ext.isContentBlocker {
-                // Disabled blockers do not need a multi-megabyte recompile. Once the user turns one
-                // on, its missing version entry makes this compile it exactly once.
-                let enabled = await ExtensionStatus.isEnabled(ext)
-                guard enabled == true else { continue }
+                // A definite "off" does not need a multi-megabyte recompile. Unknown states
+                // are not treated as off: SafariServices errors must not drop allowlist updates.
+                // Forced refreshes are user/allowlist actions, so they always reach Safari.
+                if !force {
+                    let enabled = await ExtensionStatus.isEnabled(ext)
+                    guard enabled != false else { continue }
+                }
                 if !force && versions[ext.rawValue] == rulesVersion { continue }
                 let error = await ExtensionStatus.reload(ext)
                 reloads[ext] = error.map(ReloadResult.failed) ?? .loaded(Date())
@@ -190,7 +203,9 @@ struct ContentView: View {
 private struct StatusHeader: View {
     let checked: Bool
     let offCount: Int
+    let unknownCount: Int
     let youtubeUnconfirmed: Bool
+    let advancedUnconfirmed: Bool
 
     var body: some View {
         Section {
@@ -213,15 +228,18 @@ private struct StatusHeader: View {
         if !checked {
             Label("Checking Safari…", systemImage: "ellipsis.circle")
                 .foregroundStyle(.secondary)
-        } else if offCount == 0 && youtubeUnconfirmed {
-            Label("Ads are blocked on websites. Open youtube.com in Safari to check YouTube.", systemImage: "checkmark.circle")
-                .foregroundStyle(.secondary)
-        } else if offCount == 0 {
-            Label("All set. Safari is blocking ads.", systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green)
-        } else {
+        } else if offCount > 0 {
             Label("Turn on \(offCount) more extensions in Safari", systemImage: "exclamationmark.circle.fill")
                 .foregroundStyle(.orange)
+        } else if unknownCount > 0 {
+            Label("Safari didn't confirm \(unknownCount) content blockers. Check Settings → Apps → Safari → Extensions.", systemImage: "questionmark.circle")
+                .foregroundStyle(.orange)
+        } else if youtubeUnconfirmed || advancedUnconfirmed {
+            Label("Content blockers are on. Open a website and youtube.com in Safari to confirm the web extensions.", systemImage: "checkmark.circle")
+                .foregroundStyle(.secondary)
+        } else {
+            Label("All set. Safari is blocking ads.", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(.green)
         }
     }
 }
@@ -273,7 +291,7 @@ private struct ExtensionRow: View {
                 } else if let blocker = FilterManifest.bundled?.blocker(for: ext.filterKey) {
                     Text("\(blocker.rules) rules").font(.caption2).foregroundStyle(.tertiary)
                 }
-                if case .failed(let error) = reload, enabled == true {
+                if case .failed(let error) = reload {
                     Text("Safari didn't load the rules: \(error)").font(.caption).foregroundStyle(.red)
                 }
                 if let seen {
@@ -297,7 +315,7 @@ private struct ExtensionRow: View {
             case .some(false):
                 Text("Off").font(.callout).foregroundStyle(.secondary)
             case .none:
-                Text("In Settings").font(.caption).foregroundStyle(.secondary)
+                Text(ext.isContentBlocker ? "Unknown" : "In Settings").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)

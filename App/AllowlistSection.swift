@@ -41,7 +41,13 @@ struct AllowlistSection: View {
         } header: {
             Text("UltimateBlocker is off on these sites")
         } footer: {
-            Text("Use this when a site breaks or you want to support it. Ads and trackers aren't blocked there, and subdomains are included. In Safari you can also use the UltimateBlocker button in the extensions menu.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Use this when a site breaks or you want to support it. Ads and trackers aren't blocked there, and subdomains are included. In Safari you can also use the UltimateBlocker button in the extensions menu.")
+                if !UltimateBlockerSettings.appGroupAvailable {
+                    Text("Shared App Group storage is unavailable in this build. Re-sign the app and all extensions with the group.com.ka0923s.ultimateblocker App Group enabled; otherwise Safari cannot receive this list.")
+                        .foregroundStyle(.red)
+                }
+            }
         }
     }
 

@@ -20,7 +20,7 @@ xcodegen generate
 open UltimateBlocker.xcodeproj
 ```
 
-Xcodeで自分のDevelopment Teamを選択し、接続したiPhoneへRunしてください。コマンドラインでは次も使えます。
+Xcodeで自分のDevelopment Teamを選択し、接続したiPhoneへRunしてください。アプリと8つの拡張が `group.com.ka0923s.ultimateblocker` App Groupを共有できる署名が必要です。無料署名ではApp Groupを利用できない場合があり、その場合はサイト別ホワイトリストや拡張状態の共有が動作しません。コマンドラインでは次も使えます。
 
 ```sh
 sh scripts/run.sh

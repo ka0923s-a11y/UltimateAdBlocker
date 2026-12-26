@@ -8,7 +8,13 @@ enum Allowlist {
     /// Sorted, normalized domains ("example.com"). A domain also covers its subdomains.
     static var domains: [String] {
         get { (UltimateBlockerSettings.store.stringArray(forKey: key) ?? []).compactMap(normalize).uniqueSorted() }
-        set { UltimateBlockerSettings.store.set(newValue.compactMap(normalize).uniqueSorted(), forKey: key) }
+        set {
+            UltimateBlockerSettings.store.set(newValue.compactMap(normalize).uniqueSorted(), forKey: key)
+            // Safari popup and content-blocker extensions are separate processes. Flush the
+            // write before a rule reload starts so a short-lived extension cannot read a
+            // still-pending cached value.
+            UltimateBlockerSettings.store.synchronize()
+        }
     }
 
     /// "https://www.Example.com/path" or "www.example.com" → "example.com". nil if it isn't a host.

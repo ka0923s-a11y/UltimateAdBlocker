@@ -11,15 +11,28 @@ enum ExtensionStatus {
     static func isEnabled(_ ext: UltimateBlockerExtension) async -> Bool? {
         if ext.isContentBlocker {
             return await withCheckedContinuation { cont in
-                SFContentBlockerManager.getStateOfContentBlocker(withIdentifier: ext.rawValue) { state, _ in
-                    cont.resume(returning: state?.isEnabled ?? false)
+                SFContentBlockerManager.getStateOfContentBlocker(withIdentifier: ext.rawValue) { state, error in
+                    if let state {
+                        cont.resume(returning: state.isEnabled)
+                    } else {
+                        // A missing state is an API/query failure, not proof that the user
+                        // turned the blocker off. Reporting false here made a transient
+                        // SafariServices error look like six disabled extensions.
+                        logger.error("state \(ext.rawValue, privacy: .public) unavailable: \(String(describing: error), privacy: .public)")
+                        cont.resume(returning: nil)
+                    }
                 }
             }
         }
         #if os(macOS)
         return await withCheckedContinuation { cont in
-            SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: ext.rawValue) { state, _ in
-                cont.resume(returning: state?.isEnabled ?? false)
+            SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: ext.rawValue) { state, error in
+                if let state {
+                    cont.resume(returning: state.isEnabled)
+                } else {
+                    logger.error("state \(ext.rawValue, privacy: .public) unavailable: \(String(describing: error), privacy: .public)")
+                    cont.resume(returning: nil)
+                }
             }
         }
         #else

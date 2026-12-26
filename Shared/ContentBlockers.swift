@@ -16,20 +16,15 @@ enum ContentBlockers {
         }
     }
 
-    static func isEnabled(_ ext: UltimateBlockerExtension) async -> Bool {
-        await withCheckedContinuation { cont in
-            SFContentBlockerManager.getStateOfContentBlocker(withIdentifier: ext.rawValue) { state, _ in
-                cont.resume(returning: state?.isEnabled ?? false)
-            }
-        }
-    }
-
-    /// Reloads every enabled blocker; returns the errors by bundle id (empty when all loaded).
-    /// Disabled blockers skip the expensive compile because Safari is not using their rules.
+    /// Reloads every blocker; returns the errors by bundle id (empty when all loaded).
+    /// This deliberately does not gate reloads on getStateOfContentBlocker: state queries
+    /// can fail or be unavailable inside an extension process, and treating that as "off"
+    /// silently drops allowlist updates. Safari already invokes a blocker's handler when it
+    /// is enabled; a redundant reload of a disabled blocker is harmless compared with losing
+    /// the user's allowlist change.
     static func reloadAll() async -> [String: String] {
         var errors: [String: String] = [:]
         for ext in UltimateBlockerExtension.allCases where ext.isContentBlocker {
-            guard await isEnabled(ext) else { continue }
             if let error = await reload(ext) { errors[ext.rawValue] = error }
         }
         return errors

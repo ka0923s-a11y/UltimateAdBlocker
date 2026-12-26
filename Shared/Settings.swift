@@ -6,6 +6,13 @@ enum UltimateBlockerSettings {
     static let appGroup = "group.com.ka0923s.ultimateblocker"
     static let store = UserDefaults(suiteName: appGroup) ?? .standard
 
+    /// False when the signed app/extensions do not actually share the App Group container.
+    /// UserDefaults can otherwise fall back to process-local storage and make the allowlist
+    /// look editable in the app while Safari extensions never see the change.
+    static var appGroupAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil
+    }
+
     /// Keep YouTube playing when Safari goes to the background or the screen locks. Off by default.
     static let backgroundPlaybackKey = "youtube.backgroundPlayback"
 
@@ -29,7 +36,10 @@ enum UltimateBlockerSettings {
             let t = store.double(forKey: youtubeLastSeenKey)
             return t > 0 ? Date(timeIntervalSince1970: t) : nil
         }
-        set { store.set(newValue?.timeIntervalSince1970 ?? 0, forKey: youtubeLastSeenKey) }
+        set {
+            store.set(newValue?.timeIntervalSince1970 ?? 0, forKey: youtubeLastSeenKey)
+            store.synchronize()
+        }
     }
 
     static var advancedLastSeen: Date? {
@@ -37,6 +47,9 @@ enum UltimateBlockerSettings {
             let t = store.double(forKey: advancedLastSeenKey)
             return t > 0 ? Date(timeIntervalSince1970: t) : nil
         }
-        set { store.set(newValue?.timeIntervalSince1970 ?? 0, forKey: advancedLastSeenKey) }
+        set {
+            store.set(newValue?.timeIntervalSince1970 ?? 0, forKey: advancedLastSeenKey)
+            store.synchronize()
+        }
     }
 }
