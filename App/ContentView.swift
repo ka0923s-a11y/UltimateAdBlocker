@@ -16,11 +16,24 @@ struct ContentView: View {
 
     /// Content blockers are the only iOS extensions whose state Safari exposes.
     /// nil means "SafariServices could not answer", not "the user turned it off".
-    private var contentBlockerStates: [Bool?] {
-        UltimateBlockerExtension.allCases.filter(\.isContentBlocker).map { states[$0] ?? nil }
+    private func contentBlockerState(_ ext: UltimateBlockerExtension) -> Bool? {
+        guard let stored = states[ext] else { return nil }
+        return stored
     }
-    private var offCount: Int { contentBlockerStates.filter { $0 == false }.count }
-    private var unknownCount: Int { contentBlockerStates.filter { $0 == nil }.count }
+    private var offCount: Int {
+        var count = 0
+        for ext in UltimateBlockerExtension.allCases where ext.isContentBlocker {
+            if contentBlockerState(ext) == false { count += 1 }
+        }
+        return count
+    }
+    private var unknownCount: Int {
+        var count = 0
+        for ext in UltimateBlockerExtension.allCases where ext.isContentBlocker {
+            if contentBlockerState(ext) == nil { count += 1 }
+        }
+        return count
+    }
     private var checked: Bool { !states.isEmpty }
     private var allSet: Bool { checked && offCount == 0 && unknownCount == 0 }
     /// Nothing says the YouTube extension is off, but it has never run on a YouTube page either:
