@@ -2017,24 +2017,45 @@
 
   const emptyStylesheetUrl = "data:text/css,";
 
-  function stylesheetLinkKind(node) {
+  function linkResourceKind(node) {
     // href is also used by icons, manifests, canonical links, preconnect and
     // preload hints. Treating every link as a stylesheet can replace those
-    // unrelated resources with empty CSS, so only intercept real stylesheet
-    // loads (including stylesheet preloads).
+    // unrelated resources with empty CSS. Stylesheets are the common case, but
+    // preload/modulepreload hints also disclose their destination type through
+    // `as`; enforce the matching resource kind there instead of ignoring them.
     const rel = String(node.getAttribute?.("rel") || "").toLowerCase().split(/\s+/).filter(Boolean);
     if (!rel.length) return "";
     if (rel.includes("stylesheet")) return "style";
-    if (rel.includes("preload") && String(node.getAttribute?.("as") || "").toLowerCase() === "style") return "style";
+    if (!rel.includes("preload") && !rel.includes("modulepreload")) return "";
+    const as = String(node.getAttribute?.("as") || "").toLowerCase();
+    if (as === "style") return "style";
+    if (as === "image") return "image";
+    if (as === "script" || (!as && rel.includes("modulepreload"))) return "script";
+    if (as === "audio" || as === "video" || as === "track") return "media";
+    if (as === "document") return "subdocument";
+    if (as === "embed" || as === "object") return "object";
     return "";
   }
 
+  function linkReplacementFallback(kind, href) {
+    if (kind === "image") return transparentPixelUrl;
+    if (kind === "style") return emptyStylesheetUrl;
+    if (kind === "media") return () => noopMediaReplacementUrl(href);
+    if (kind === "script") return () => typedRedirectReplacementUrl("noopjs", href, "script");
+    return "about:blank";
+  }
+
   function prepareStyleNetworkBlock(node) {
-    if (!(node instanceof HTMLLinkElement) || !stylesheetLinkKind(node)) return;
+    if (!(node instanceof HTMLLinkElement)) return;
+    const kind = linkResourceKind(node);
+    if (!kind) return;
     try {
       const href = node.getAttribute("href") || "";
-      const replacement = href ? blockedReplacementUrl(href, "style", emptyStylesheetUrl) : "";
+      const replacement = href ? blockedReplacementUrl(href, kind, linkReplacementFallback(kind, href)) : "";
       if (replacement) node.setAttribute("href", replacement);
+      const imageSrcset = node.getAttribute("imagesrcset") || "";
+      const filteredSrcset = imageSrcset ? filteredImageSrcset(imageSrcset) : null;
+      if (filteredSrcset !== null) node.setAttribute("imagesrcset", filteredSrcset);
     } catch (_) {}
   }
 
@@ -2046,8 +2067,9 @@
       enumerable: linkHrefDescriptor.enumerable,
       get() { return linkHrefDescriptor.get.call(this); },
       set(value) {
-        const replacement = stylesheetLinkKind(this)
-          ? blockedReplacementUrl(value, "style", emptyStylesheetUrl)
+        const kind = linkResourceKind(this);
+        const replacement = kind
+          ? blockedReplacementUrl(value, kind, linkReplacementFallback(kind, String(value || "")))
           : "";
         return nativeLinkHrefSet.call(this, replacement || value);
       },
@@ -2057,9 +2079,14 @@
   if (typeof nativeLinkSetAttribute === "function") {
     HTMLLinkElement.prototype.setAttribute = function ultimateBlockerLinkSetAttribute(name, value) {
       const lower = String(name).toLowerCase();
-      if (lower === "href" && stylesheetLinkKind(this)) {
-        const replacement = blockedReplacementUrl(value, "style", emptyStylesheetUrl);
+      if (lower === "href" && linkResourceKind(this)) {
+        const kind = linkResourceKind(this);
+        const replacement = blockedReplacementUrl(value, kind, linkReplacementFallback(kind, String(value || "")));
         if (replacement) return nativeLinkSetAttribute.call(this, "href", replacement);
+      }
+      if (lower === "imagesrcset") {
+        const filtered = filteredImageSrcset(value);
+        if (filtered !== null) return nativeLinkSetAttribute.call(this, "imagesrcset", filtered);
       }
       const result = nativeLinkSetAttribute.apply(this, arguments);
       // Pages sometimes assign href before rel/as. Re-check when those decisive
@@ -2080,6 +2107,19 @@
       set(value) {
         nativeSet.call(this, value);
         prepareStyleNetworkBlock(this);
+      },
+    });
+  }
+
+  const linkImageSrcsetDescriptor = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, "imageSrcset");
+  if (linkImageSrcsetDescriptor?.set && linkImageSrcsetDescriptor.configurable !== false) {
+    Object.defineProperty(HTMLLinkElement.prototype, "imageSrcset", {
+      configurable: true,
+      enumerable: linkImageSrcsetDescriptor.enumerable,
+      get() { return linkImageSrcsetDescriptor.get.call(this); },
+      set(value) {
+        const filtered = filteredImageSrcset(value);
+        linkImageSrcsetDescriptor.set.call(this, filtered === null ? value : filtered);
       },
     });
   }
@@ -2302,7 +2342,9 @@
         const method = args[1]?.method || (typeof args[0] === "object" ? args[0]?.method : "") || "GET";
         const blockedFetchRules = networkBlockRules(url, method, "fetch");
         if (permissionNetworkDenied(url) || methodBlockRules(url, method, "fetch").length || blockedFetchRules.length) {
-          const replacementResource = preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || "";
+          const replacementResource = blockedFetchRules.length
+            ? preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || ""
+            : "";
           const blockedXmlKind = adXmlKind(url);
           const payload = replacementResource
             ? redirectReplacementPayload(replacementResource, url)
@@ -2718,6 +2760,63 @@
 
   }
 
+  function filteredPingAttribute(value) {
+    const text = String(value || "");
+    if (!text.trim()) return null;
+    let changed = false;
+    const kept = [];
+    for (const url of text.split(/\s+/).filter(Boolean)) {
+      // HTML hyperlink auditing pings are POST requests made outside fetch/XHR.
+      // They cannot be redirected usefully, so remove regex-blocked ping targets
+      // from the attribute before the browser queues them.
+      if (networkBlockRules(url, "POST", "ping").length || permissionNetworkDenied(url) || methodBlockRules(url, "POST", "ping").length) {
+        changed = true;
+        continue;
+      }
+      kept.push(url);
+    }
+    return changed ? kept.join(" ") : null;
+  }
+
+  function isPingElement(node) {
+    return node instanceof HTMLAnchorElement
+      || (typeof HTMLAreaElement !== "undefined" && node instanceof HTMLAreaElement);
+  }
+
+  function preparePingNetworkBlock(node) {
+    if (!isPingElement(node)) return;
+    try {
+      const filtered = filteredPingAttribute(node.getAttribute("ping") || "");
+      if (filtered !== null) node.setAttribute("ping", filtered);
+    } catch (_) {}
+  }
+
+  for (const prototype of [HTMLAnchorElement.prototype, typeof HTMLAreaElement !== "undefined" ? HTMLAreaElement.prototype : null]) {
+    if (!prototype) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "ping");
+    if (descriptor?.set && descriptor.configurable !== false) {
+      Object.defineProperty(prototype, "ping", {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        get() { return descriptor.get.call(this); },
+        set(value) {
+          const filtered = filteredPingAttribute(value);
+          descriptor.set.call(this, filtered === null ? value : filtered);
+        },
+      });
+    }
+    const nativeSetAttribute = prototype.setAttribute;
+    if (typeof nativeSetAttribute === "function") {
+      prototype.setAttribute = function ultimateBlockerPingSetAttribute(name, value) {
+        if (String(name).toLowerCase() === "ping") {
+          const filtered = filteredPingAttribute(value);
+          if (filtered !== null) return nativeSetAttribute.call(this, "ping", filtered);
+        }
+        return nativeSetAttribute.apply(this, arguments);
+      };
+    }
+  }
+
   function scanScripts(root) {
     if (!root) return;
     if (root instanceof HTMLScriptElement) prepareScriptRewrite(root);
@@ -2726,13 +2825,15 @@
     if (isFrameElement(root)) prepareIframeNetworkBlock(root);
     if (root instanceof HTMLLinkElement) prepareStyleNetworkBlock(root);
     if (root instanceof HTMLObjectElement || root instanceof HTMLEmbedElement) prepareObjectNetworkBlock(root);
+    if (isPingElement(root)) preparePingNetworkBlock(root);
     if (root.shadowRoot) scanScripts(root.shadowRoot);
-    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],iframe[src],frame[src],link[href],object[data],embed[src],video[src],audio[src],source[src],source[srcset]") || []) {
+    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],iframe[src],frame[src],link[href],link[imagesrcset],object[data],embed[src],video[src],audio[src],source[src],source[srcset],a[ping],area[ping]") || []) {
       if (node instanceof HTMLScriptElement) prepareScriptRewrite(node);
       else if (node instanceof HTMLImageElement) prepareImageNetworkBlock(node);
       else if (isFrameElement(node)) prepareIframeNetworkBlock(node);
       else if (node instanceof HTMLLinkElement) prepareStyleNetworkBlock(node);
       else if (node instanceof HTMLObjectElement || node instanceof HTMLEmbedElement) prepareObjectNetworkBlock(node);
+      else if (isPingElement(node)) preparePingNetworkBlock(node);
       else prepareMediaNetworkBlock(node);
       if (node.shadowRoot) scanScripts(node.shadowRoot);
     }
@@ -2745,9 +2846,17 @@
     const resourceInsertionObservers = new Set();
     const observeResourceInsertions = (root) => {
       const scriptObserver = new MutationObserver((records) => {
-        for (const record of records) for (const node of record.addedNodes || []) scanScripts(node);
+        for (const record of records) {
+          // DOMTokenList (`link.relList.add`) mutates attributes without going
+          // through the rel property or setAttribute hooks. Attribute records
+          // are asynchronous, but still catch those stylesheet loads before
+          // most lazy/preload-aware fetch paths complete.
+          if (record.type === "attributes" && record.target instanceof HTMLLinkElement) prepareStyleNetworkBlock(record.target);
+          if (record.type === "attributes" && isPingElement(record.target)) preparePingNetworkBlock(record.target);
+          for (const node of record.addedNodes || []) scanScripts(node);
+        }
       });
-      scriptObserver.observe(root, { childList: true, subtree: true });
+      scriptObserver.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "as", "href", "imagesrcset", "ping"] });
       // Keep a strong reference for the lifetime of the frame; some engines may
       // otherwise collect an observer that is only referenced by its target.
       resourceInsertionObservers.add(scriptObserver);
@@ -3279,7 +3388,9 @@
     } catch (_) {}
     const blockedXhrRules = networkBlockRules(url, method, "fetch");
     if (permissionNetworkDenied(url) || methodBlockRules(url, method, "fetch").length || blockedXhrRules.length) {
-      const replacementResource = preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || "";
+      const replacementResource = blockedXhrRules.length
+        ? preferredRedirectEntry(networkRedirectRules(url, method, "fetch"))?.replacement || ""
+        : "";
       const blockedXmlKind = adXmlKind(url);
       const replacement = replacementResource
         ? redirectReplacementUrl(replacementResource, url)
@@ -3516,7 +3627,9 @@
         const value = args[0];
         const blockedWorkerRules = networkBlockRules(value, "GET", "script");
         if (permissionNetworkDenied(value) || methodBlockRules(value, "GET", "script").length || blockedWorkerRules.length) {
-          const resource = preferredRedirectEntry(networkRedirectRules(value, "GET", "script"))?.replacement || "noopjs";
+          const resource = blockedWorkerRules.length
+            ? preferredRedirectEntry(networkRedirectRules(value, "GET", "script"))?.replacement || "noopjs"
+            : "noopjs";
           const replacement = typedRedirectReplacementUrl(resource, value, "script")
             || typedRedirectReplacementUrl("noopjs", value, "script");
           if (replacement) {

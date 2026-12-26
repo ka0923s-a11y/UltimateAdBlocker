@@ -941,6 +941,22 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertIn("style", out["entries"][0]["types"])
         self.assertIn("object", out["entries"][0]["types"])
 
+    def test_network_block_exports_exact_simple_redirect_exceptions(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "||ads.example/ad.js$script,redirect=noopjs\n"
+                "@@||ads.example/ad.js$script,domain=allowed.example\n"
+                "@@||ads.example/ad.js$script,domain=second.example\n"
+                "@@||unrelated.example/x.js$script,domain=allowed.example\n"
+            )
+            out = c.compile_advanced_network_blocks(Path(tmp))
+        self.assertEqual(len(out["entries"]), 1)
+        self.assertEqual(len(out["exceptions"]), 1)
+        self.assertIn("ads", out["exceptions"][0]["target"])
+        self.assertEqual(out["exceptions"][0]["domains"], ["allowed.example", "second.example"])
+
     def test_network_block_preserves_simple_denyallow_targets(self):
         import tempfile
         from pathlib import Path

@@ -1579,7 +1579,7 @@ def compile_advanced_surrogates(cache: Path, list_order: list[str] | None = None
                 _, opts = split_options(line)
             except Skip:
                 continue
-            surrogate = SURROGATE_REDIRECTS.get(opts.get("redirect") or "")
+            surrogate = SURROGATE_REDIRECTS.get(normalize_redirect_resource(opts.get("redirect") or ""))
             if not surrogate:
                 continue
             positive = sorted(set(opts["domains"]))
@@ -2320,6 +2320,31 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             kinds.discard("media")
         return sorted(kinds)
 
+    # Simple positive redirect rules are otherwise compiled by Safari as hard
+    # blocks. Their exact simple exceptions cannot rely on Safari once the
+    # MAIN-world hook substitutes the resource proactively, so collect those
+    # exact targets in a first pass. This deliberately does not export every
+    # simple exception (there are tens of thousands); only exceptions that can
+    # directly interact with an exported simple redirect are needed here.
+    positive_simple_redirect_patterns: set[str] = set()
+    for path in paths:
+        if not path.exists():
+            continue
+        for raw in advanced_filter_lines(path, cache, list_order):
+            line = raw.strip()
+            if not line or line.startswith(("!", "[", "@@")):
+                continue
+            pattern, opts_text = split_raw_options(line)
+            if len(pattern) > 2 and pattern.startswith("/") and pattern.endswith("/"):
+                continue
+            for part in [part.strip() for part in split_modifier_options(opts_text) if part.strip()]:
+                bare_key = part.split("=", 1)[0].lower().lstrip("~")
+                if bare_key in ("redirect", "rewrite") and "=" in part:
+                    resource = normalize_redirect_resource(part.split("=", 1)[1])
+                    if resource in SAFE_REDIRECTS and pattern.strip() not in ("", "*"):
+                        positive_simple_redirect_patterns.add(pattern.strip())
+                    break
+
     for path in paths:
         if not path.exists():
             continue
@@ -2434,7 +2459,8 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
                 # hard block. Export those rules as well: element and fetch/XHR
                 # hooks can provide the semantically correct empty image, media,
                 # stylesheet, script or text response instead of a network error.
-                if not simple_redirect_export:
+                exact_redirect_exception = is_exception and pattern.strip() in positive_simple_redirect_patterns
+                if not simple_redirect_export and not exact_redirect_exception:
                     continue
                 try:
                     target_regex = pattern_to_javascript_regex(pattern)
@@ -2484,6 +2510,33 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
                 "token": required_literal_token(target_regex),
             }
             (exceptions if is_exception else positive).append(entry)
+
+    # Domain-scoped exception rules for common redirect targets are often
+    # repeated once per site. Exceptions are additive, so rows identical apart
+    # from their positive domain list can be merged without changing meaning.
+    # This keeps exact redirect exceptions small enough to ship in the early
+    # MAIN-world payload.
+    merged_exceptions: dict[tuple, dict] = {}
+    for entry in exceptions:
+        key = (
+            entry["target"], entry["matchCase"], tuple(entry["notDomains"]), tuple(entry["to"]),
+            tuple(entry["notTo"]), tuple(entry["top"]), tuple(entry["notTop"]), entry["party"],
+            tuple(entry["methods"]), tuple(entry["denyallow"]), tuple(entry["types"]), entry["important"],
+            entry["replacement"], entry["conditional"], entry["redirectPriority"], entry["token"],
+        )
+        if key not in merged_exceptions:
+            merged_exceptions[key] = dict(entry)
+            merged_exceptions[key]["domains"] = set(entry["domains"])
+            continue
+        merged = merged_exceptions[key]
+        if not merged["domains"] or not entry["domains"]:
+            merged["domains"] = set()
+        else:
+            merged["domains"].update(entry["domains"])
+    exceptions = []
+    for entry in merged_exceptions.values():
+        entry["domains"] = sorted(entry["domains"])
+        exceptions.append(entry)
     return {"entries": positive, "exceptions": exceptions}
 
 
