@@ -1,0 +1,68 @@
+/* Injected by Safari with content.js (not subject to YouTube's CSP).
+   If an ad still starts, content.js mutes and skips it. This keeps the picture, the ad
+   chrome and the progress bar hidden while that happens, including the gap between ads
+   in a row (content.js holds .ultimateblocker-covering on the player). Opacity, not display:none,
+   so the Skip button stays clickable and the player keeps its layout. Nothing applies
+   when the user turned UltimateBlocker off on youtube.com (content.js sets data-ultimateblocker-off). */
+html:not([data-ultimateblocker-off="1"]) .html5-video-player:is(.ad-showing, .ad-interrupting, .ultimateblocker-covering) :is(
+  video,
+  .video-ads,
+  .ytp-ad-module,
+  .ytp-ad-player-overlay,
+  .ytp-ad-player-overlay-layout,
+  .ytp-ad-overlay-container,
+  .ytp-ad-progress-list,
+  .ytp-ad-persistent-progress,
+  .ytp-chrome-bottom,
+  .ytp-chrome-top,
+  .ytp-gradient-bottom,
+  .ytp-gradient-top,
+  .ytp-spinner,
+  .ytp-bezel,
+  .ytp-pause-overlay,
+  .ytp-cued-thumbnail-overlay,
+  .ytp-caption-window-container,
+  .caption-window
+) {
+  opacity: 0 !important;
+}
+html:not([data-ultimateblocker-off="1"]) .html5-video-player:is(.ad-showing, .ad-interrupting, .ultimateblocker-covering) {
+  background: #000 !important;
+}
+/* m.youtube.com draws its bar in this host, next to the player, not inside it. */
+html:not([data-ultimateblocker-off="1"]):has(.html5-video-player:is(.ad-showing, .ad-interrupting, .ultimateblocker-covering)) ytm-custom-control {
+  opacity: 0 !important;
+}
+
+/* "Ad blockers are not allowed" popup (fallback for page.js pruning it). visibility, not
+   display:none: display:none skips the dialog's close animation, and YouTube keeps the page
+   scroll lock until that animation finishes. The backdrop is the gray sheet over the page;
+   hide it in the same instant so it never flashes while page.js closes the dialog. */
+html:not([data-ultimateblocker-off="1"]) tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),
+html:not([data-ultimateblocker-off="1"]) ytd-popup-container:has(ytd-enforcement-message-view-model) tp-yt-iron-overlay-backdrop {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* "Ad skipped" note: shown by content.js while YouTube holds the video back after a skipped or
+   pruned ad (it waits out roughly the ad's length server-side), so the player doesn't look frozen. */
+.ultimateblocker-wait {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  white-space: nowrap;
+}
+.ultimateblocker-wait.ultimateblocker-wait--on {
+  opacity: 1;
+}

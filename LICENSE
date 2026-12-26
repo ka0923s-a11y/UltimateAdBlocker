@@ -1,0 +1,45 @@
+Rinse Source License
+
+Copyright © 2026 Mikalai Kushner. All rights reserved.
+
+This license covers the Rinse source code written by Mikalai Kushner.
+It does not cover the name "Rinse", the Rinse icon, or third-party filter
+lists. Those are described in LICENSES.md.
+
+1. Who may sell
+
+Only Mikalai Kushner may sell this software, charge for it, or offer it
+on the App Store, the Mac App Store, or any other store, whether for a
+fee or for free.
+
+2. What everyone else may do
+
+Anyone may use, study, modify, and build this software for their own
+personal, non-commercial use, and may share those copies, as long as:
+
+- they do not sell it or charge for it;
+- they do not offer it in any app store;
+- they do not include it in a product or service that is sold or offered
+  for a fee;
+- they keep this copyright notice and license with every copy;
+- they do not use the name "Rinse" or the Rinse icon. A copy or a fork
+  must use its own name and its own icon.
+
+3. Filter lists
+
+Third-party filter lists, and the parts of the compiled blocker lists
+that come from them, are not licensed under this license. They stay
+under the licenses named in LICENSES.md. Those licenses allow other
+people to use those lists, including in products they sell, if they
+follow those licenses.
+
+4. Earlier versions
+
+On 4 November 2026 the copyright holder stopped offering this software
+under the GNU General Public License v3.0. Anyone who already received a
+copy under the GPL keeps the rights that license gave for that copy.
+This license applies to this version and to later versions.
+
+5. No warranty
+
+This software is provided as is, without warranty of any kind.

@@ -1,0 +1,15 @@
+UltimateBlocker is a personal, non-commercial derivative of the open-source
+Rinse project by Mikalai Kushner: https://github.com/nikolaikushner/rinse
+
+The original copyright notices and Rinse Source License are retained in LICENSE
+and LICENSES.md. Under that license this derivative uses a different name and a
+new icon, and it must not be sold or offered in any app store.
+
+Filter rules derived from EasyPrivacy, RU AdList, Fanboy's Annoyance List,
+EasyList Cookie List, AdGuard Filters (Base, Tracking Protection, Japanese, Mobile Ads, Annoyances and Social),
+uBlock Origin uAssets, HaGeZi Multi LIGHT, OISD small,
+and Phishing URL Blocklist remain under their own licenses as described in LICENSES.md.
+
+The Advanced extension includes AdGuard Scriptlets 3.0.1, AdGuard ExtendedCss 2.3.0,
+and uBlock Origin compatibility scriptlet code, all licensed GPL-3.0;
+see Extensions/Advanced/Resources/ADGUARD_SCRIPTLETS_LICENSE.txt and UBLOCK_COMPAT_LICENSE.txt.

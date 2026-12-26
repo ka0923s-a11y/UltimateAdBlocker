@@ -1,0 +1,129 @@
+{
+  "advanced": {
+    "bytes": 6474683,
+    "cspRules": 119,
+    "cssRules": 6167,
+    "headerBlockRules": 53,
+    "inlineRules": 410,
+    "methodBlockRules": 33,
+    "navigationBlockRules": 242,
+    "networkBlockRules": 1668,
+    "permissionRules": 9,
+    "proceduralRules": 7282,
+    "removeparamRules": 183,
+    "replaceRules": 77,
+    "rules": 41885,
+    "scriptletRules": 25385,
+    "uritransformRules": 23,
+    "urlskipRules": 234
+  },
+  "blockers": {
+    "Ads": {
+      "bytes": 17368871,
+      "rules": 111362,
+      "sources": [
+        "adguard-base.txt",
+        "adguard-annoyances.txt",
+        "advblock.txt",
+        "adguard-japanese.txt",
+        "adguard-mobile.txt",
+        "ultimateblocker.txt",
+        "uassets-quick-fixes.txt",
+        "uassets-experimental.txt",
+        "uassets-filters-2026.txt",
+        "uassets-filters-2025.txt",
+        "uassets-filters-2024.txt",
+        "uassets-filters-2023.txt",
+        "uassets-filters-2022.txt",
+        "uassets-filters-2021.txt",
+        "uassets-filters-2020.txt",
+        "uassets-filters.txt",
+        "uassets-filters-mobile.txt",
+        "uassets-unbreak.txt",
+        "uassets-resource-abuse.txt",
+        "uassets-filters-general.txt",
+        "uassets-legacy.txt"
+      ]
+    },
+    "Annoyances": {
+      "bytes": 15083148,
+      "rules": 63132,
+      "sources": [
+        "adguard-base.txt",
+        "adguard-annoyances.txt",
+        "fanboy-annoyance.txt",
+        "easylist-cookie.txt",
+        "adguard-social.txt",
+        "uassets-annoyances.txt",
+        "uassets-annoyances-cookies.txt",
+        "uassets-annoyances-others.txt"
+      ]
+    },
+    "Cosmetic": {
+      "bytes": 9260809,
+      "rules": 37977,
+      "sources": [
+        "adguard-base.txt",
+        "adguard-annoyances.txt",
+        "advblock.txt",
+        "easyprivacy.txt",
+        "adguard-japanese.txt",
+        "adguard-mobile.txt",
+        "ultimateblocker.txt",
+        "uassets-quick-fixes.txt",
+        "uassets-experimental.txt",
+        "uassets-filters-2026.txt",
+        "uassets-filters-2025.txt",
+        "uassets-filters-2024.txt",
+        "uassets-filters-2023.txt",
+        "uassets-filters-2022.txt",
+        "uassets-filters-2021.txt",
+        "uassets-filters-2020.txt",
+        "uassets-filters.txt",
+        "uassets-filters-mobile.txt",
+        "uassets-unbreak.txt",
+        "uassets-resource-abuse.txt",
+        "uassets-filters-general.txt",
+        "uassets-legacy.txt"
+      ]
+    },
+    "Privacy": {
+      "bytes": 15574105,
+      "rules": 141327,
+      "sources": [
+        "easyprivacy.txt",
+        "adguard-tracking.txt",
+        "adguard-base.txt",
+        "adguard-japanese.txt",
+        "adguard-annoyances.txt",
+        "uassets-privacy.txt"
+      ]
+    },
+    "PrivacyPlus": {
+      "bytes": 15617388,
+      "rules": 147383,
+      "sources": [
+        "easyprivacy.txt",
+        "adguard-tracking.txt",
+        "oisd-small.txt",
+        "hagezi-light.txt",
+        "adguard-tracking.txt",
+        "adguard-base.txt",
+        "adguard-japanese.txt",
+        "adguard-annoyances.txt"
+      ]
+    },
+    "Security": {
+      "bytes": 8712277,
+      "rules": 67107,
+      "sources": [
+        "phishing-filter.txt",
+        "adguard-base.txt",
+        "uassets-badware.txt"
+      ]
+    }
+  },
+  "generatedAt": "2026-12-26T01:22:37+00:00",
+  "maxRulesPerBlocker": 150000,
+  "rulesVersion": "c7185ab09bfbf75d55543218280a316b2f439752732950a8400c157b68583040"
+}

@@ -1,0 +1,10 @@
+.DS_Store
+build/
+DerivedData/
+Payload/
+UltimateBlocker.ipa
+UltimateBlocker.xcodeproj/
+xcuserdata/
+*.xcuserstate
+__pycache__/
+*.pyc

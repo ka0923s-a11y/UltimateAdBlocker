@@ -1,0 +1,808 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld rules": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldルール"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld правил"
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリについて"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О приложении"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        }
+      }
+    },
+    "Ads are blocked on websites. Open youtube.com in Safari to check YouTube.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webサイトの広告はブロックされています。YouTubeを確認するにはSafariでyoutube.comを開いてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Реклама на сайтах блокируется. Откройте youtube.com в Safari, чтобы проверить YouTube."
+          }
+        }
+      }
+    },
+    "Advanced rules ran %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高度なルールの最終動作: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширенные правила работали %@"
+          }
+        }
+      }
+    },
+    "All set. Safari is blocking ads.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定完了です。Safariで広告をブロックしています。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё готово. Safari блокирует рекламу."
+          }
+        }
+      }
+    },
+    "Blocks ad networks on every site": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのサイトで広告ネットワークをブロック"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокирует рекламные сети на всех сайтах"
+          }
+        }
+      }
+    },
+    "Blocks phishing and malicious sites": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フィッシング・悪性サイトをブロック"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокирует фишинговые и вредоносные сайты"
+          }
+        }
+      }
+    },
+    "Blocks tracker and analytics requests; use with Privacy Plus": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラッカーと分析リクエストをブロック。Privacy Plusと併用"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокирует запросы трекеров и аналитики; используйте с Privacy Plus"
+          }
+        }
+      }
+    },
+    "Blocks tracker, telemetry and badware domains; use with Privacy": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラッカー、テレメトリ、悪性ドメインをブロック。Privacyと併用"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокирует трекеры, телеметрию и вредоносные домены; используйте с Privacy"
+          }
+        }
+      }
+    },
+    "Checking Safari…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safariを確認中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяем Safari…"
+          }
+        }
+      }
+    },
+    "Come back here: the status above updates by itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここに戻ってください。上のステータスは自動で更新されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернитесь сюда: статус наверху обновится сам."
+          }
+        }
+      }
+    },
+    "Extensions": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拡張機能"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширения"
+          }
+        }
+      }
+    },
+    "Hasn't run on YouTube yet. Turn it on, allow youtube.com, then open a video in Safari.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTubeでまだ動作していません。拡張機能をオンにし、youtube.comを許可して、Safariで動画を開いてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На YouTube ещё не работало. Включите расширение, разрешите youtube.com и откройте видео в Safari."
+          }
+        }
+      }
+    },
+    "Hasn't run yet. Turn it on, allow websites, then open a page in Safari.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ動作していません。オンにしてWebサイトを許可し、Safariでページを開いてください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не работало. Включите его, разрешите сайты и откройте страницу в Safari."
+          }
+        }
+      }
+    },
+    "Hides cookie notices, pop-ups and social widgets": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cookie通知、ポップアップ、ソーシャルウィジェットを非表示"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает уведомления о cookie, всплывающие окна и социальные виджеты"
+          }
+        }
+      }
+    },
+    "Hides leftover ad slots and banners": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残った広告枠やバナーを非表示"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает пустые рекламные места и баннеры"
+          }
+        }
+      }
+    },
+    "In Safari, choose Safari → Settings → Extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safariで「Safari → 設定 → 拡張機能」を選びます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Safari выберите Safari → Настройки → Расширения."
+          }
+        }
+      }
+    },
+    "In Settings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定で変更"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Настройках"
+          }
+        }
+      }
+    },
+    "Keep playing in the background": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンドで再生を続ける"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизведение в фоне"
+          }
+        }
+      }
+    },
+    "Last ran on YouTube %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTubeで最後に動作: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последний раз работало на YouTube %@"
+          }
+        }
+      }
+    },
+    "No ads on YouTube, optional background playback": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube広告を除去。バックグラウンド再生も選択可能"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube без рекламы, воспроизведение в фоне по желанию"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
+          }
+        }
+      }
+    },
+    "Open Safari Settings…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari設定を開く…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть настройки Safari…"
+          }
+        }
+      }
+    },
+    "Open Settings → Apps → Safari → Extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 → App → Safari → 拡張機能を開きます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте Настройки → Приложения → Safari → Расширения."
+          }
+        }
+      }
+    },
+    "Refresh now": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ更新"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить"
+          }
+        }
+      }
+    },
+    "Refreshing…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновляем…"
+          }
+        }
+      }
+    },
+    "Repairs pages and counters anti-adblock scripts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページ修復とアンチアドブロック対策を適用"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исправляет страницы и противодействует anti-adblock"
+          }
+        }
+      }
+    },
+    "Safari didn't load the rules: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safariがルールを読み込めませんでした: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safari не загрузил правила: %@"
+          }
+        }
+      }
+    },
+    "Select UltimateBlocker Advanced → Edit Websites, and set All Websites to Allow.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker Advanced → Webサイトを編集を選び、「すべてのWebサイト」を「許可」にします。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите UltimateBlocker Advanced → «Изменить сайты» и установите «Все сайты» в «Разрешить»."
+          }
+        }
+      }
+    },
+    "Select UltimateBlocker for YouTube → Edit Websites, and set youtube.com to Allow.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker for YouTube →「Webサイトを編集」を選び、youtube.comを「許可」に設定します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите UltimateBlocker for YouTube → «Изменить веб-сайты» и для youtube.com поставьте «Разрешить»."
+          }
+        }
+      }
+    },
+    "Set up": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期設定"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройка"
+          }
+        }
+      }
+    },
+    "Show setup steps": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定手順を表示"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать шаги настройки"
+          }
+        }
+      }
+    },
+    "That doesn't look like a site address.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトのアドレスとして正しくないようです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не похоже на адрес сайта."
+          }
+        }
+      }
+    },
+    "Turn UltimateBlocker back on for %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@でUltimateBlockerを再びオンにする"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снова включить UltimateBlocker на %@"
+          }
+        }
+      }
+    },
+    "Turn on %lld more extensions in Safari": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと%lld個の拡張機能をSafariでオンにしてください"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите ещё %lld расширений в Safari"
+          }
+        }
+      }
+    },
+    "Turn on UltimateBlocker Advanced and allow it on all websites.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker Advancedをオンにし、すべてのWebサイトを許可します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите UltimateBlocker Advanced и разрешите его на всех сайтах."
+          }
+        }
+      }
+    },
+    "Turn on UltimateBlocker for YouTube and allow it on youtube.com.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker for YouTubeをオンにし、youtube.comを許可します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите UltimateBlocker for YouTube и разрешите его на youtube.com."
+          }
+        }
+      }
+    },
+    "Turn on all eight UltimateBlocker extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8つのUltimateBlocker拡張機能をすべてオンにします。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите все восемь расширений UltimateBlocker."
+          }
+        }
+      }
+    },
+    "Turn on all six UltimateBlocker content blockers.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6つのUltimateBlockerコンテンツブロッカーをすべてオンにします。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите все шесть блокировщиков контента UltimateBlocker."
+          }
+        }
+      }
+    },
+    "UltimateBlocker": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker"
+          }
+        }
+      },
+      "shouldTranslate": false
+    },
+    "UltimateBlocker is off on these sites": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのサイトではUltimateBlockerをオフ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker выключен на этих сайтах"
+          }
+        }
+      }
+    },
+    "UltimateBlocker reloads rules automatically when the filters change.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フィルターが更新されるとUltimateBlockerが自動で再読込します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UltimateBlocker автоматически перезагружает правила при обновлении фильтров."
+          }
+        }
+      }
+    },
+    "Upstream source code and license": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のソースコードとライセンス"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код и лицензия исходного проекта"
+          }
+        }
+      }
+    },
+    "Use this when a site breaks or you want to support it. Ads and trackers aren't blocked there, and subdomains are included. In Safari you can also use the UltimateBlocker button in the extensions menu.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイトが正しく表示されない場合や支援したい場合に使います。そのサイトとサブドメインでは広告・トラッカーがブロックされません。Safariの拡張機能メニューのUltimateBlockerボタンからも切り替えられます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пригодится, если сайт сломался или вы хотите его поддержать. Реклама и трекеры там не блокируются, поддомены тоже. В Safari то же самое делает кнопка UltimateBlocker в меню расширений."
+          }
+        }
+      }
+    },
+    "Version %@ · UltimateBlocker collects no data.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョン %@ ・ UltimateBlockerはデータを収集しません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия %@ · UltimateBlocker не собирает данные."
+          }
+        }
+      }
+    },
+    "When off, YouTube pauses as usual when you leave Safari or lock the screen. Applies the next time a YouTube page loads.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフの場合、Safariを離れるか画面をロックするとYouTubeは通常どおり一時停止します。次にYouTubeページを読み込んだ時に適用されます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда выключено, YouTube, как обычно, ставит паузу, если вы уходите из Safari или блокируете экран. Применяется при следующей загрузке страницы YouTube."
+          }
+        }
+      }
+    },
+    "YouTube": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube"
+          }
+        }
+      }
+    },
+    "example.com": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com"
+          }
+        }
+      },
+      "shouldTranslate": false
+    }
+  },
+  "version": "1.0"
+}

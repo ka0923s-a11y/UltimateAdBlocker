@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "UltimateBlocker Advanced",
+  "description": "Applies advanced cosmetic repairs and anti-adblock scriptlets that Safari content blockers cannot express.",
+  "version": "1.33",
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png",
+    "128": "icon-128.png",
+    "256": "icon-256.png",
+    "512": "icon-512.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*/*"
+      ],
+      "js": [
+        "extended-css.js",
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "background": {
+    "scripts": [
+      "advanced-css-rules.js",
+      "advanced-scriptlet-rules.js",
+      "advanced-inline-rules.js",
+      "advanced-procedural-rules.js",
+      "background.js"
+    ],
+    "persistent": false
+  },
+  "permissions": [
+    "activeTab",
+    "nativeMessaging",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "advanced-scriptlets.js",
+        "advanced-scriptlet-rules.js",
+        "advanced-inline-rules.js",
+        "advanced-scriptlets-page.js",
+        "advanced-removeparam-rules.js",
+        "video-shield.js"
+      ],
+      "matches": [
+        "*://*/*"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "UltimateBlocker",
+    "default_icon": {
+      "48": "icon-48.png",
+      "96": "icon-96.png",
+      "128": "icon-128.png"
+    }
+  }
+}

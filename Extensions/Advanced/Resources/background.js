@@ -1,0 +1,539 @@
+// Background worker for the Advanced extension. Advanced rule data is loaded once
+// here rather than in every frame; the worker returns only the rules a host needs.
+const cssRules = globalThis.ultimateBlockerCssRules || [];
+const scriptletRules = globalThis.ultimateBlockerScriptletRules || [];
+const inlineRules = globalThis.ultimateBlockerInlineRules || [];
+const proceduralRules = globalThis.ultimateBlockerProceduralRules || [];
+let presenceReported = false;
+
+function normalizeHost(host) {
+  return String(host || "").toLowerCase().replace(/\.$/, "");
+}
+
+const regexDomainCache = new Map();
+
+const organizationalPrefixes = new Set(["com", "co", "net", "org", "edu", "gov", "ac", "or", "ne", "go", "gob", "mil"]);
+const platformPublicSuffixes = new Set([
+  "github.io", "gitlab.io", "blogspot.com", "wordpress.com", "amazonaws.com",
+  "cloudfront.net", "netlify.app", "vercel.app", "pages.dev", "web.app",
+  "firebaseapp.com", "herokuapp.com", "azurewebsites.net", "workers.dev",
+  "r2.dev", "trycloudflare.com", "appspot.com", "weebly.com", "wixsite.com",
+]);
+
+function registrableHost(host) {
+  const parts = String(host || "").split(".").filter(Boolean);
+  if (parts.length <= 2 || host.includes(":")) return host;
+  for (let length = 2; length <= Math.min(3, parts.length - 1); length += 1) {
+    if (platformPublicSuffixes.has(parts.slice(-length).join("."))) return parts.slice(-(length + 1)).join(".");
+  }
+  const second = parts[parts.length - 2];
+  const tld = parts[parts.length - 1];
+  if (tld.length === 2 && organizationalPrefixes.has(second) && parts.length >= 3) return parts.slice(-3).join(".");
+  return parts.slice(-2).join(".");
+}
+
+function hostMatches(host, domain, ancestorHost = "") {
+  if (domain.endsWith(">>")) {
+    return Boolean(ancestorHost) && hostMatches(ancestorHost, domain.slice(0, -2), "");
+  }
+  if (domain.length > 2 && domain.startsWith("/") && domain.endsWith("/")) {
+    let regex = regexDomainCache.get(domain);
+    if (regex === undefined) {
+      try {
+        regex = new RegExp(domain.slice(1, -1), "i");
+      } catch (_) {
+        regex = null;
+      }
+      regexDomainCache.set(domain, regex);
+    }
+    return regex ? regex.test(host) : false;
+  }
+  if (domain === "*") return true;
+  if (domain.endsWith(".*")) {
+    const base = domain.slice(0, -2);
+    const entity = registrableHost(host);
+    return entity === base || entity.startsWith(base + ".");
+  }
+  return host === domain || host.endsWith("." + domain);
+}
+
+function applicable(host, rule, ancestorHost = "") {
+  if (!rule.domains?.some((domain) => hostMatches(host, domain, ancestorHost))) return false;
+  return !rule.excluded?.some((domain) => hostMatches(host, domain, ancestorHost));
+}
+
+const cssIndex = buildDomainIndex(cssRules);
+const scriptletIndex = buildDomainIndex(scriptletRules);
+const inlineIndex = buildDomainIndex(inlineRules);
+const proceduralIndex = buildDomainIndex(proceduralRules);
+
+function matchingCssRules(host, ancestorHost = "") {
+  return indexedMatches(cssIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+}
+
+function matchingScriptletRuleEntries(host, ancestorHost = "") {
+  return indexedMatches(scriptletIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+}
+
+function matchingCss(host, ancestorHost = "") {
+  return matchingCssRules(host, ancestorHost).map((rule) => rule.css).join("\n");
+}
+
+function hasMatchingScriptlets(host, ancestorHost = "") {
+  return matchingScriptletRuleEntries(host, ancestorHost).some((entry) =>
+    (entry.scriptlets || []).some((scriptlet) =>
+      !scriptlet.excluded?.some((domain) => hostMatches(host, domain, ancestorHost))));
+}
+
+
+function buildDomainIndex(rules) {
+  const exact = new Map();
+  const wildcard = [];
+  rules.forEach((rule, index) => {
+    for (const domain of rule.domains || []) {
+      if (domain === "*" || domain.endsWith(".*") || domain.endsWith(">>") || (domain.startsWith("/") && domain.endsWith("/"))) wildcard.push([domain, index]);
+      else {
+        if (!exact.has(domain)) exact.set(domain, []);
+        exact.get(domain).push(index);
+      }
+    }
+  });
+  return { exact, wildcard, rules, cache: new Map() };
+}
+
+function indexedMatches(index, host, ancestorHost = "") {
+  const cacheKey = host + "\n" + ancestorHost;
+  const cached = index.cache.get(cacheKey);
+  if (cached) return cached;
+  const found = new Set();
+  const labels = host.split(".");
+  for (let i = 0; i < labels.length - 1; i += 1) {
+    const candidate = labels.slice(i).join(".");
+    for (const ruleIndex of index.exact.get(candidate) || []) found.add(ruleIndex);
+  }
+  for (const [domain, ruleIndex] of index.wildcard) {
+    if (hostMatches(host, domain, ancestorHost)) found.add(ruleIndex);
+  }
+  const matches = [...found].sort((a, b) => a - b).map((ruleIndex) => index.rules[ruleIndex]);
+  // Rule objects are immutable after startup, so one lookup can serve every
+  // same-site iframe and SPA navigation without repeating thousands of TLD
+  // wildcard checks. Bound the map because hosts are untrusted input.
+  if (index.cache.size > 500) index.cache.clear();
+  index.cache.set(cacheKey, matches);
+  return matches;
+}
+
+
+function matchingInlineRuleEntries(host, ancestorHost = "") {
+  return indexedMatches(inlineIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+}
+
+function matchingProceduralRuleEntries(host, ancestorHost = "") {
+  return indexedMatches(proceduralIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+}
+
+function matchingProceduralCss(host, ancestorHost = "") {
+  const out = [];
+  for (const entry of matchingProceduralRuleEntries(host, ancestorHost)) {
+    for (const rule of entry.rules || []) {
+      if (!rule.excluded?.some((domain) => hostMatches(host, domain, ancestorHost))) out.push(rule.css);
+    }
+  }
+  return out;
+}
+
+function hasMatchingInline(host, ancestorHost = "") {
+  return matchingInlineRuleEntries(host, ancestorHost).some((entry) =>
+    (entry.scripts || []).some((script) =>
+      !script.excluded?.some((domain) => hostMatches(host, domain, ancestorHost))));
+}
+
+function matchingInlineScripts(host, ancestorHost = "") {
+  const out = [];
+  for (const entry of matchingInlineRuleEntries(host, ancestorHost)) {
+    for (const script of entry.scripts || []) {
+      if (!script.excluded?.some((domain) => hostMatches(host, domain, ancestorHost))) out.push(script.code);
+    }
+  }
+  return out;
+}
+
+const nativeSettingsCache = new Map();
+
+function nativeSettings(host) {
+  const cached = nativeSettingsCache.get(host);
+  if (cached && Date.now() - cached.time < 5000) return cached.promise;
+  const promise = browser.runtime.sendNativeMessage("com.ka0923s.ultimateblocker", {
+    type: "getAdvancedSettings",
+    host,
+  }).then(
+    (settings) => ({
+      ok: true,
+      siteOff: settings?.siteOff === true,
+      sites: Array.isArray(settings?.sites) ? settings.sites : undefined,
+    }),
+    () => ({ ok: false, siteOff: false }),
+  );
+  nativeSettingsCache.set(host, { time: Date.now(), promise });
+  return promise;
+}
+
+function matchingScriptletEntries(host, ancestorHost = "") {
+  const out = [];
+  for (const entry of matchingScriptletRuleEntries(host, ancestorHost)) {
+    const scriptlets = (entry.scriptlets || [])
+      .filter((scriptlet) => !scriptlet.excluded?.some((domain) => hostMatches(host, domain, ancestorHost)))
+      .map((scriptlet) => ({ name: scriptlet.name, args: scriptlet.args }));
+    if (scriptlets.length) out.push({ scriptlets });
+  }
+  return out;
+}
+
+// Serialized into the page by scripting.executeScript. Keep it self-contained.
+function invokeAdvancedScripts(scriptletEntries, inlineScripts) {
+  const appliedScriptlets = globalThis.ultimateBlockerScriptletsApplied || new Set();
+  globalThis.ultimateBlockerScriptletsApplied = appliedScriptlets;
+  const library = globalThis.ultimateBlockerScriptlets;
+  if (library) {
+    for (const entry of scriptletEntries || []) {
+      for (const scriptlet of entry.scriptlets || []) {
+        const key = scriptlet.name + "\n" + JSON.stringify(scriptlet.args || []);
+        if (appliedScriptlets.has(key)) continue;
+        appliedScriptlets.add(key);
+        const invoke = library.getScriptletFunction(scriptlet.name);
+        if (typeof invoke !== "function") continue;
+        try {
+          invoke({
+            name: scriptlet.name,
+            args: scriptlet.args,
+            domainName: location.hostname,
+            engine: "ultimateblocker-advanced",
+            ruleText: "#%#//scriptlet('" + scriptlet.name + "')",
+            uniqueId: "ultimateblocker",
+            verbose: false,
+          }, scriptlet.args);
+        } catch (_) {}
+      }
+    }
+  }
+
+  const appliedInline = globalThis.ultimateBlockerInlineApplied || new Set();
+  globalThis.ultimateBlockerInlineApplied = appliedInline;
+  for (const code of inlineScripts || []) {
+    if (typeof code !== "string" || appliedInline.has(code)) continue;
+    appliedInline.add(code);
+    try {
+      // AdGuard inline rules are supplied as complete JavaScript programs, usually IIFEs.
+      (0, eval)(code);
+    } catch (_) {}
+  }
+}
+
+function insertCss(sender, css) {
+  // Safari does not support frameIds for scripting.insertCSS. Without that key
+  // the privileged injection is main-frame-only, so reporting success for an
+  // iframe would wrongly suppress content.js's frame-local fallback.
+  if ((sender.frameId ?? 0) !== 0) return Promise.resolve({ ok: false, error: "subframe uses DOM fallback" });
+  return browser.scripting.insertCSS({
+    target: { tabId: sender.tab.id },
+    css,
+  }).then(() => ({ ok: true }), (error) => ({ ok: false, error: String(error?.message ?? error) }));
+}
+
+function probeScriptletLibrary() {
+  return typeof globalThis.ultimateBlockerScriptlets?.getScriptletFunction === "function";
+}
+
+function injectScriptletLibrary(target) {
+  return browser.scripting.executeScript({
+    target,
+    files: ["advanced-scriptlets.js"],
+    world: "MAIN",
+  });
+}
+
+function invokeAdvancedScriptsInPage(target, entries, inline) {
+  return browser.scripting.executeScript({
+    target,
+    func: invokeAdvancedScripts,
+    args: [entries, inline],
+    world: "MAIN",
+  }).catch(() => browser.scripting.executeScript({
+    // Older Safari builds may lack func/args injection. The data-driven runner is larger,
+    // but only reaches pages that actually have matching scriptlets.
+    target,
+    files: ["advanced-scriptlet-rules.js", "advanced-inline-rules.js", "advanced-scriptlets-page.js"],
+    world: "MAIN",
+  }));
+}
+
+function runAdvancedScripts(sender, entries, inline) {
+  const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
+  // The scriptlet library is large and persistent in the frame. Avoid reparsing
+  // it for every iframe/SPA navigation when the existing copy is already live.
+  return browser.scripting.executeScript({
+    target,
+    func: probeScriptletLibrary,
+    world: "MAIN",
+  }).then(
+    (results) => results?.[0]?.result === true ? null : injectScriptletLibrary(target),
+    () => injectScriptletLibrary(target),
+  ).then(() => invokeAdvancedScriptsInPage(target, entries, inline))
+    .then(() => ({ ok: true }), (error) => ({ ok: false, error: String(error?.message ?? error) }));
+}
+
+function applyScriptlets(sender, host, ancestorHost = "") {
+  const entries = matchingScriptletEntries(host, ancestorHost);
+  const inline = matchingInlineScripts(host, ancestorHost);
+  if (!entries.length && !inline.length) return Promise.resolve({ ok: true, empty: true });
+  return runAdvancedScripts(sender, entries, inline);
+}
+
+const ON_DEMAND_SURROGATES = new Set([
+  "google-ima3",
+  "google-ima3-dai",
+  "googlesyndication_adsbygoogle.js",
+  "googletagservices_gpt.js",
+  "freewheel-admanager",
+  "googletagmanager_gtm.js",
+  "google-analytics_analytics.js",
+  "google-analytics_ga.js",
+  "amazon_apstag.js",
+  "amazon_ads.js",
+  "scorecardresearch_beacon.js",
+  "sensors-analytics.js",
+  "google-analytics_cx_api.js",
+  "adthrive_abd.js",
+  "nitropay_ads.js",
+  "freestar_pubfig.js",
+  "outbrain-widget.js",
+  "hd-main.js",
+  "fuckadblock.js-3.2.0",
+  "fingerprint2.js",
+  "fingerprint3.js",
+  "chartbeat.js",
+  "optimizely.js",
+  "popads.net.js",
+  "prebid",
+  "prevent-bab",
+]);
+
+function applySurrogates(sender, host, names) {
+  return nativeSettings(host).then((settings) => {
+    if (settings.siteOff) return { ok: true, siteOff: true };
+    const scriptlets = [...new Set((Array.isArray(names) ? names : [])
+      .filter((name) => ON_DEMAND_SURROGATES.has(name)))]
+      .map((name) => ({ name, args: [] }));
+    if (!scriptlets.length) return { ok: true, empty: true };
+    return runAdvancedScripts(sender, [{ scriptlets }], []);
+  });
+}
+
+function applyImaSurrogate(sender, host, dai) {
+  return applySurrogates(sender, host, dai ? ["google-ima3", "google-ima3-dai"] : ["google-ima3"]);
+}
+
+function probeVideoShield() {
+  return globalThis.ultimateBlockerVideoShield === true;
+}
+
+function injectVideoShieldFiles(target) {
+  return browser.scripting.executeScript({
+    target,
+    files: ["advanced-removeparam-rules.js", "video-shield.js"],
+    world: "MAIN",
+  }).then(() => ({ ok: true }), (error) => ({ ok: false, error: String(error?.message ?? error) }));
+}
+
+function applyVideoShield(sender) {
+  const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
+  // Registered document_start scripts normally mean the shield is already live.
+  // Probe with a tiny function first: otherwise every iframe would reparse the
+  // large data file and shield only for the inner guard to discard the copy.
+  return browser.scripting.executeScript({
+    target,
+    func: probeVideoShield,
+    world: "MAIN",
+  }).then((results) => {
+    if (results?.[0]?.result === true) return { ok: true, already: true };
+    return injectVideoShieldFiles(target);
+  }, () => injectVideoShieldFiles(target));
+}
+
+
+// Register the small video shield as a real MAIN-world document_start content
+// script where Safari supports it. This closes most of the injection-timing gap
+// that anti-adblock and video players exploit; the per-page executeScript path
+// remains as a fallback for older Safari. Allowlisted sites are excluded from
+// the registration and refreshed when the popup changes the list.
+let videoShieldRegistrationPromise = null;
+let videoShieldRegistrationKey = null;
+let videoShieldRegistered = false;
+
+function allowlistKey(sites) {
+  const normalized = [];
+  for (const site of sites || []) {
+    const host = normalizeHost(site);
+    if (host && !normalized.includes(host)) normalized.push(host);
+  }
+  return JSON.stringify(normalized.sort());
+}
+
+function nativeAllowlistSites() {
+  return browser.runtime.sendNativeMessage("com.ka0923s.ultimateblocker", {
+    type: "getSites",
+  }).then((response) => Array.isArray(response?.sites) ? response.sites : [], () => []);
+}
+
+function videoShieldContentScriptRegistration(sites) {
+  const excludeMatches = [];
+  for (const site of sites || []) {
+    const host = normalizeHost(site);
+    // A malformed or non-ASCII manually entered host must not invalidate the
+    // whole content-script registration. Native host matching remains exact;
+    // registration exclusion is only the early optimization/override path.
+    if (!host || !/^[a-z0-9.-]+$/.test(host)) continue;
+    excludeMatches.push(`*://${host}/*`, `*://*.${host}/*`);
+  }
+  const registration = {
+    id: "ultimateblocker-video-shield-main",
+    js: ["advanced-removeparam-rules.js", "video-shield.js"],
+    matches: ["http://*/*", "https://*/*"],
+    allFrames: true,
+    runAt: "document_start",
+    world: "MAIN",
+    persistAcrossSessions: true,
+  };
+  if (excludeMatches.length) registration.excludeMatches = excludeMatches;
+  return [registration];
+}
+
+async function writeVideoShieldContentScriptRegistration(knownSites) {
+  const sites = Array.isArray(knownSites) ? knownSites : await nativeAllowlistSites();
+  const key = allowlistKey(sites);
+  if (key === videoShieldRegistrationKey && videoShieldRegistered) return true;
+  const id = "ultimateblocker-video-shield-main";
+  try {
+    if (typeof browser.scripting.unregisterContentScripts === "function") {
+      await browser.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
+    }
+    const scripts = videoShieldContentScriptRegistration(sites);
+    try {
+      await browser.scripting.registerContentScripts(scripts);
+    } catch (_) {
+      // Some Safari builds reject persistence even though they support
+      // registered MAIN-world scripts. In-memory registration is still useful.
+      const unpersisted = scripts.map((script) => {
+        const copy = { ...script };
+        delete copy.persistAcrossSessions;
+        return copy;
+      });
+      await browser.scripting.registerContentScripts(unpersisted);
+    }
+    videoShieldRegistrationKey = key;
+    videoShieldRegistered = true;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncVideoShieldContentScript(knownSites) {
+  if (typeof browser.scripting?.registerContentScripts !== "function") {
+    return Promise.resolve(false);
+  }
+  // Serialize updates. A popup toggle can arrive while startup registration is
+  // still awaiting native settings; without a queue that newer allowlist would
+  // be overwritten by the older in-flight registration.
+  videoShieldRegistrationPromise = (videoShieldRegistrationPromise || Promise.resolve(false))
+    .catch(() => false)
+    .then(() => writeVideoShieldContentScriptRegistration(knownSites));
+  return videoShieldRegistrationPromise;
+}
+
+syncVideoShieldContentScript();
+
+function applyAdvanced(sender, host, ancestorHost = "") {
+  const css = matchingCss(host, ancestorHost);
+  const scriptlets = hasMatchingScriptlets(host, ancestorHost);
+  const inline = hasMatchingInline(host, ancestorHost);
+  const procedural = matchingProceduralCss(host, ancestorHost);
+  const hasAdvanced = Boolean(css || scriptlets || inline || procedural.length);
+  if (!hasAdvanced) presenceReported = true;
+  return nativeSettings(host).then((settings) => {
+    if (Array.isArray(settings?.sites)) syncVideoShieldContentScript(settings.sites);
+    if (settings.siteOff) return { ok: true, siteOff: true, css: "", scriptlets: false, procedural: [], cssApplied: false, scriptsApplied: false, videoShield: false };
+    if (!hasAdvanced) {
+      return applyVideoShield(sender).then((shield) => ({
+        ok: true,
+        siteOff: false,
+        css: "",
+        scriptlets: false,
+        procedural: [],
+        cssApplied: false,
+        scriptsApplied: false,
+        videoShield: shield.ok === true,
+        videoShieldRegistered,
+      }));
+    }
+    const jobs = [applyVideoShield(sender)];
+    if (css) jobs.push(insertCss(sender, css)); else jobs.push(Promise.resolve({ ok: true, empty: true }));
+    if (scriptlets || inline) jobs.push(applyScriptlets(sender, host, ancestorHost)); else jobs.push(Promise.resolve({ ok: true, empty: true }));
+    return Promise.all(jobs).then(([shieldResult, cssResult, scriptResult]) => ({
+      ok: true,
+      siteOff: false,
+      css,
+      scriptlets: scriptlets || inline,
+      inline,
+      procedural,
+      cssApplied: cssResult.ok === true,
+      scriptsApplied: scriptResult.ok === true,
+      videoShield: shieldResult.ok === true,
+      videoShieldRegistered,
+    }));
+  });
+}
+
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === "apply-css" && sender.tab && typeof message.css === "string") {
+    return insertCss(sender, message.css);
+  }
+  if (message?.type === "apply-advanced" && sender.tab) {
+    return applyAdvanced(sender, normalizeHost(message.host), normalizeHost(message.ancestorHost));
+  }
+  if (message?.type === "clear-site-cache") {
+    nativeSettingsCache.delete(normalizeHost(message.host));
+    return syncVideoShieldContentScript().then(() => ({ ok: true }));
+  }
+  if (message?.type === "apply-scriptlets" && sender.tab) {
+    return applyScriptlets(sender, normalizeHost(message.host), normalizeHost(message.ancestorHost));
+  }
+  if (message?.type === "apply-ima-surrogate" && sender.tab) {
+    return applyImaSurrogate(sender, normalizeHost(message.host), message.dai === true);
+  }
+  if (message?.type === "apply-surrogates" && sender.tab) {
+    return applySurrogates(sender, normalizeHost(message.host), message.names);
+  }
+  if (message?.type === "get-advanced-plan") {
+    const host = normalizeHost(message.host);
+    const ancestorHost = normalizeHost(message.ancestorHost);
+    const css = matchingCss(host, ancestorHost);
+    const scriptlets = hasMatchingScriptlets(host, ancestorHost);
+    const inline = hasMatchingInline(host, ancestorHost);
+    const procedural = matchingProceduralCss(host, ancestorHost);
+    if (!css && !scriptlets && !inline && !procedural.length) {
+      if (presenceReported) return Promise.resolve({ ok: true, siteOff: false, css: "", scriptlets: false, procedural: [] });
+      presenceReported = true;
+      // Let the host app know the extension is alive even when this page has no advanced rules.
+      return nativeSettings(host).then(() => ({ ok: true, siteOff: false, css: "", scriptlets: false, procedural: [] }));
+    }
+    return nativeSettings(host).then((settings) => {
+      if (settings.siteOff) return { ok: true, siteOff: true, css: "", scriptlets: false, procedural: [] };
+      return { ok: true, siteOff: false, css, scriptlets: scriptlets || inline, inline, procedural };
+    });
+  }
+  if (message?.type === "get-site-status") {
+    return nativeSettings(normalizeHost(message.host));
+  }
+  return undefined;
+});

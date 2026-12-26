@@ -1,0 +1,189 @@
+name: UltimateBlocker
+options:
+  bundleIdPrefix: com.ka0923s
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  defaultConfig: Debug
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.33"
+    CURRENT_PROJECT_VERSION: 33
+    SWIFT_VERSION: "5.0"
+    # Safari content blockers can time out during reload when Xcode's debug dylib is enabled.
+    ENABLE_DEBUG_DYLIB: NO
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+targets:
+  UltimateBlocker:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+      - path: Config/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: UltimateBlocker
+        PRODUCT_BUNDLE_IDENTIFIER: com.ka0923s.ultimateblocker
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: UltimateBlocker
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_EMIT_LOC_STRINGS: YES
+        CODE_SIGN_ENTITLEMENTS: Config/iOS-shared.entitlements
+    dependencies:
+      - target: UltimateBlockerYouTube
+      - target: UltimateBlockerAdvanced
+      - target: UltimateBlockerAds
+      - target: UltimateBlockerPrivacy
+      - target: UltimateBlockerPrivacyPlus
+      - target: UltimateBlockerCosmetic
+      - target: UltimateBlockerAnnoyances
+      - target: UltimateBlockerSecurity
+
+  UltimateBlockerYouTube:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/YouTube
+        excludes: ["Resources/**", "Info.plist"]
+      - path: Extensions/YouTube/Resources
+        buildPhase: resources
+      - path: Shared/Settings.swift
+      - path: Shared/Allowlist.swift
+      - path: Shared/Extensions.swift
+      - path: Shared/ContentBlockers.swift
+      - path: Config/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Extensions/YouTube/Info.plist
+      properties:
+        CFBundleDisplayName: UltimateBlocker for YouTube
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHumanReadableDescription: Removes ads from YouTube and adds Picture in Picture and background playback.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    settings:
+      base:
+        PRODUCT_NAME: UltimateBlockerYouTube
+        PRODUCT_BUNDLE_IDENTIFIER: com.ka0923s.ultimateblocker.youtube
+        CODE_SIGN_ENTITLEMENTS: Config/iOS-shared.entitlements
+
+  UltimateBlockerAdvanced:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/Advanced
+        excludes: ["Resources/**", "Info.plist"]
+      - path: Extensions/Advanced/Resources
+        buildPhase: resources
+      - path: Shared/Settings.swift
+      - path: Shared/Allowlist.swift
+      - path: Shared/Extensions.swift
+      - path: Shared/ContentBlockers.swift
+      - path: Config/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Extensions/Advanced/Info.plist
+      properties:
+        CFBundleDisplayName: UltimateBlocker Advanced
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHumanReadableDescription: Applies advanced cosmetic repairs that Safari content blockers cannot express.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    settings:
+      base:
+        PRODUCT_NAME: UltimateBlockerAdvanced
+        PRODUCT_BUNDLE_IDENTIFIER: com.ka0923s.ultimateblocker.advanced
+        CODE_SIGN_ENTITLEMENTS: Config/iOS-shared.entitlements
+
+  UltimateBlockerAds:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: Ads
+      id: ads
+      title: UltimateBlocker Ads
+      desc: Blocks ad networks on every site.
+
+  UltimateBlockerPrivacy:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: Privacy
+      id: privacy
+      title: UltimateBlocker Privacy
+      desc: Blocks tracker and analytics requests. Designed to run with Privacy Plus.
+
+  UltimateBlockerPrivacyPlus:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: PrivacyPlus
+      id: privacyplus
+      title: UltimateBlocker Privacy Plus
+      desc: Blocks tracker, telemetry and badware domains. Designed to run with Privacy.
+
+  UltimateBlockerCosmetic:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: Cosmetic
+      id: cosmetic
+      title: UltimateBlocker Page Cleaner
+      desc: Hides leftover ad slots and banners.
+
+  UltimateBlockerAnnoyances:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: Annoyances
+      id: annoyances
+      title: UltimateBlocker Annoyances
+      desc: Hides cookie notices, pop-ups and social widgets.
+
+  UltimateBlockerSecurity:
+    templates: [ContentBlocker]
+    templateAttributes:
+      name: Security
+      id: security
+      title: UltimateBlocker Security
+      desc: Blocks phishing and malicious sites.
+
+targetTemplates:
+  ContentBlocker:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/Blockers/${name}
+        excludes: ["Info.plist"]
+      - path: Extensions/Blockers/Shared
+      - path: Shared/Settings.swift
+      - path: Shared/Allowlist.swift
+      - path: Config/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Extensions/Blockers/${name}/Info.plist
+      properties:
+        CFBundleDisplayName: ${title}
+        NSHumanReadableDescription: ${desc}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.content-blocker
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentBlockerRequestHandler
+    settings:
+      base:
+        PRODUCT_NAME: UltimateBlocker${name}
+        PRODUCT_BUNDLE_IDENTIFIER: com.ka0923s.ultimateblocker.${id}
+        CODE_SIGN_ENTITLEMENTS: Config/iOS-shared.entitlements
+        # Safari's content-blocker extension point needs UIKit's PlugInKit subsystem linked.
+        OTHER_LDFLAGS: "$(inherited) -framework UIKit"
