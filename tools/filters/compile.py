@@ -3439,6 +3439,63 @@ def filter_early_scriptlets(entries: list[dict]) -> list[dict]:
     return out
 
 
+def preindexed_domain_payload(entries: list[dict]) -> dict:
+    """Build a compact exact/entity reverse index for document_start runners.
+
+    Positive exact/entity domains are removed from packed entries only when every
+    positive domain is represented in the reverse index and no negated domain is
+    present. Wildcard/regex/ancestor and negated-domain entries keep their full
+    domain list so their more complex semantics can still be evaluated in-frame.
+    """
+    exact: dict[str, list[int]] = defaultdict(list)
+    entity: dict[str, list[int]] = defaultdict(list)
+    wildcard: list[list] = []
+    packed_entries: list[dict] = []
+
+    def is_wildcard(domain: str) -> bool:
+        return domain == "*" or domain.endswith(">>") or (domain.startswith("/") and domain.endswith("/"))
+
+    def is_entity(domain: str) -> bool:
+        return domain.endswith(".*")
+
+    for index, entry in enumerate(entries):
+        domains = entry.get("domains", [])
+        positive_domains = [domain for domain in domains if not domain.startswith("~")]
+        negative_domains = [domain for domain in domains if domain.startswith("~")]
+        packed = dict(entry)
+        strip_domains = bool(positive_domains) and not negative_domains and all(
+            is_entity(domain) or not is_wildcard(domain) for domain in positive_domains
+        )
+        if strip_domains:
+            packed.pop("domains", None)
+        packed_entries.append(packed)
+
+        if positive_domains:
+            for domain in positive_domains:
+                if is_entity(domain):
+                    entity[domain[:-2]].append(index)
+                elif is_wildcard(domain):
+                    wildcard.append([domain, index])
+                else:
+                    exact[domain].append(index)
+        elif negative_domains:
+            # A negative-only entry is global except for its excluded sites. It
+            # must therefore be evaluated on every host, not indexed under the
+            # negated domains themselves.
+            wildcard.append(["*", index])
+
+    exact_domains = sorted(exact)
+    entity_domains = sorted(entity)
+    return {
+        "x": exact_domains,
+        "xi": [exact[domain] for domain in exact_domains],
+        "y": entity_domains,
+        "yi": [entity[domain] for domain in entity_domains],
+        "w": wildcard,
+        "e": packed_entries,
+    }
+
+
 AFFINITY_BY_BLOCKER = {
     "Ads": {"general"},
     "Cosmetic": {"general"},
@@ -3549,7 +3606,7 @@ def main() -> int:
     inline_dest = ROOT / "Extensions/Advanced/Resources/advanced-inline-rules.js"
     inline_dest.write_text(
         "globalThis.ultimateBlockerInlineRules = "
-        + json.dumps(inline_scripts, separators=(",", ":"))
+        + json.dumps(preindexed_domain_payload(inline_scripts), separators=(",", ":"))
         + ";\n"
     )
     procedural = compile_advanced_procedural(cache, list(config["lists"]))
@@ -3557,7 +3614,7 @@ def main() -> int:
     procedural_dest = ROOT / "Extensions/Advanced/Resources/advanced-procedural-rules.js"
     procedural_dest.write_text(
         "globalThis.ultimateBlockerProceduralRules = "
-        + json.dumps(procedural, separators=(",", ":"))
+        + json.dumps(preindexed_domain_payload(procedural), separators=(",", ":"))
         + ";\n"
     )
     removeparams = compile_advanced_removeparams(cache, list(config["lists"]))
@@ -3579,6 +3636,10 @@ def main() -> int:
     removeparams["permissions"] = permission_rules
     removeparams["navigationBlock"] = navigation_blocks
     removeparams["networkBlock"] = network_blocks
+    removeparams["surrogateRedirects"] = {
+        resource: [name, args]
+        for resource, (name, args) in sorted(SURROGATE_REDIRECTS.items())
+    }
     removeparam_count = len(removeparams["global"]) + sum(len(site["params"]) for site in removeparams["sites"])
     urlskip_count = len(urlskips["entries"])
     uritransform_count = len(uritransforms["entries"])

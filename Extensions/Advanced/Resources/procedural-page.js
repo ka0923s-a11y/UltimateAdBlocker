@@ -264,15 +264,52 @@ function hostMatchesDomain(value, domain, ancestor = "") {
 }
 
 function applicableProceduralEntry(entry) {
-  if (!(entry.domains || []).some((domain) => hostMatchesDomain(host, domain, ancestorHost))) return false;
+  if (entry.domains?.length && !(entry.domains || []).some((domain) => hostMatchesDomain(host, domain, ancestorHost))) return false;
   return !(entry.excluded || []).some((domain) => hostMatchesDomain(host, domain, ancestorHost));
 }
 
+function binarySearch(values, needle) {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (values[middle] === needle) return middle;
+    if (values[middle] < needle) low = middle + 1;
+    else high = middle - 1;
+  }
+  return -1;
+}
+
+function preindexedProceduralEntries(payload) {
+  if (Array.isArray(payload)) return payload;
+  const entries = payload?.e;
+  if (!Array.isArray(entries)) return [];
+  const found = new Set();
+  const labels = host.split(".");
+  const exactDomains = payload.x || [];
+  const exactIndexes = payload.xi || [];
+  for (let i = 0; i < labels.length; i += 1) {
+    if (i === labels.length - 1 && labels.length > 1) break;
+    const at = binarySearch(exactDomains, labels.slice(i).join("."));
+    if (at >= 0) for (const index of exactIndexes[at] || []) found.add(index);
+  }
+  const entity = entityHost(host);
+  const entityDomains = payload.y || [];
+  const entityIndexes = payload.yi || [];
+  const entityLabels = entity.split(".");
+  for (let i = 0; i < entityLabels.length; i += 1) {
+    const at = binarySearch(entityDomains, entityLabels.slice(i).join("."));
+    if (at >= 0) for (const index of entityIndexes[at] || []) found.add(index);
+  }
+  for (const [domain, index] of payload.w || []) {
+    if (hostMatchesDomain(host, domain, ancestorHost)) found.add(index);
+  }
+  return [...found].sort((a, b) => a - b).map((index) => entries[index]).filter(Boolean);
+}
+
 function matchingEarlyProceduralCss() {
-  const rules = globalThis.ultimateBlockerProceduralRules || [];
+  const rules = preindexedProceduralEntries(globalThis.ultimateBlockerProceduralRules || []);
   const out = [];
-  // This runner executes only once per frame, so a single pass is cheaper than
-  // allocating a permanent exact-domain index in every iframe.
   for (const entry of rules) {
     if (!applicableProceduralEntry(entry)) continue;
     for (const rule of entry.rules || []) {

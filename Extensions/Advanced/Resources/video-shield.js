@@ -2894,11 +2894,19 @@
       });
     };
     if (state.blocked) {
-      if (/^(?:noopjs|noop\.js|none|empty|noop\.txt|nooptext)$/i.test(String(state.replacement || ""))) {
+      const surrogate = surrogateForRedirectResource(state.replacement);
+      if (surrogate) {
+        // A JavaScript redirect resource is a successful neutered response, not
+        // a network failure. Install the equivalent API before the substitute
+        // empty script completes so player/ad loaders do not enter their error
+        // fallback path.
+        invokeMainScriptlet(surrogate.name, surrogate.args);
+      }
+      if (surrogate || /^(?:noopjs|noop\.js|none|empty|noop\.txt|nooptext)$/i.test(String(state.replacement || ""))) {
         state.finished = true;
         if (noopScriptCompletionArmed.get(node) === state.url) return;
         noopScriptCompletionArmed.set(node, state.url);
-        const blobUrl = redirectReplacementUrl(state.replacement, state.url);
+        const blobUrl = redirectReplacementUrl("noopjs", state.url);
         node.addEventListener("load", () => URL.revokeObjectURL(blobUrl), { once: true });
         node.addEventListener("error", () => URL.revokeObjectURL(blobUrl), { once: true });
         try { nativeScriptSrcSet.call(node, blobUrl); } catch (_) {}
@@ -3548,6 +3556,22 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function surrogateForRedirectResource(resource) {
+    const key = String(resource || "").trim().toLowerCase().replace(/:-?\d+$/, "");
+    if (!key) return null;
+    const entry = removeparamRules.surrogateRedirects?.[key];
+    if (!Array.isArray(entry) || typeof entry[0] !== "string") return null;
+    return { name: entry[0], args: Array.isArray(entry[1]) ? entry[1] : [] };
+  }
+
+  function applyRedirectedScriptSurrogate(src) {
+    const resource = preferredRedirectEntry(networkRedirectRules(src, "GET", "script"))?.replacement || "";
+    const surrogate = surrogateForRedirectResource(resource);
+    if (!surrogate) return null;
+    invokeMainScriptlet(surrogate.name, surrogate.args);
+    return surrogate;
   }
 
   function applyBlockedScriptSurrogate(src) {
@@ -5665,8 +5689,12 @@
     const node = event.target;
     if (!(node instanceof HTMLScriptElement)) return;
     const src = String(node.src || "");
+    const redirectEntries = networkRedirectRules(src, "GET", "script");
+    const redirectResource = preferredRedirectEntry(redirectEntries)?.replacement || "";
+    const redirectSurrogate = surrogateForRedirectResource(redirectResource);
+    if (redirectSurrogate) invokeMainScriptlet(redirectSurrogate.name, redirectSurrogate.args);
     applyBlockedScriptSurrogate(src);
-    const noopScriptRedirect = networkRedirectRules(src, "GET", "script")
+    const noopScriptRedirect = redirectSurrogate || redirectEntries
       .some((entry) => /^(?:noopjs|noop\.js|noop\.txt|nooptext|empty|none)$/i.test(String(entry.replacement || "")));
     if (noopScriptRedirect) {
       // Safari's static blocker can only make parser-created scripts fail at
@@ -5701,7 +5729,7 @@
     const className = typeof element.className === "string" ? element.className : "";
     const identity = `${element.id || ""} ${className}`.toLowerCase();
     if (!identity.trim()) return false;
-    return /(?:^|[\s_-])(?:ad|ads|adsbox|adbox|adsbygoogle|ad-banner|ad-container|ad-wrapper|ad-slot|ad-unit|ad-placeholder|adslot|adunit|adcontainer|adwrapper|adplaceholder|advertisement|advertising|advert|sponsored|sponsor|text-ad)(?:$|[\s_-])/i.test(identity);
+    return /(?:^|[\s_-])(?:ad|ads|adsbox|adbox|adsbygoogle|ad-banner|ad-container|ad-wrapper|ad-slot|ad-unit|ad-placeholder|adslot|adunit|adcontainer|adwrapper|adplaceholder|adbanner|adspace|adframe|adsense|doubleclick|bannerad|banner-ad|adspot|ad-spot|advertisement|advertising|advert|sponsored|sponsor|sponsoredcontent|text-ad|textad)(?:$|[\s_-])/i.test(identity);
   }
 
   function visibleBaitRect(rect) {

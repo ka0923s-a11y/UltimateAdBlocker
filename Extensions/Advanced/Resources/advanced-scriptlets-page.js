@@ -102,10 +102,50 @@
     for (const scriptlet of entry.scriptlets || []) apply(scriptlet);
   }
 
+  function binarySearch(values, needle) {
+    let low = 0;
+    let high = values.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (values[middle] === needle) return middle;
+      if (values[middle] < needle) low = middle + 1;
+      else high = middle - 1;
+    }
+    return -1;
+  }
+
+  function matchingInlineEntries(payload) {
+    if (Array.isArray(payload)) return payload;
+    const inlineEntries = payload?.e;
+    if (!Array.isArray(inlineEntries)) return [];
+    const found = new Set();
+    const labels = host.split(".");
+    const exactDomains = payload.x || [];
+    const exactIndexes = payload.xi || [];
+    for (let i = 0; i < labels.length; i += 1) {
+      if (i === labels.length - 1 && labels.length > 1) break;
+      const at = binarySearch(exactDomains, labels.slice(i).join("."));
+      if (at >= 0) for (const index of exactIndexes[at] || []) found.add(index);
+    }
+    const entity = entityHost(host);
+    const entityDomains = payload.y || [];
+    const entityIndexes = payload.yi || [];
+    const entityLabels = entity.split(".");
+    for (let i = 0; i < entityLabels.length; i += 1) {
+      const at = binarySearch(entityDomains, entityLabels.slice(i).join("."));
+      if (at >= 0) for (const index of entityIndexes[at] || []) found.add(index);
+    }
+    for (const [domain, index] of payload.w || []) {
+      if (hostMatches(domain)) found.add(index);
+    }
+    return [...found].sort((a, b) => a - b).map((index) => inlineEntries[index]).filter(Boolean);
+  }
+
   const appliedInline = globalThis.ultimateBlockerInlineApplied || new Set();
   globalThis.ultimateBlockerInlineApplied = appliedInline;
-  for (const entry of globalThis.ultimateBlockerInlineRules || []) {
-    if (!entry.domains?.some(hostMatches) || entry.excluded?.some(hostMatches)) continue;
+  for (const entry of matchingInlineEntries(globalThis.ultimateBlockerInlineRules || [])) {
+    if (entry.domains?.length && !entry.domains.some(hostMatches)) continue;
+    if (entry.excluded?.some(hostMatches)) continue;
     for (const script of entry.scripts || []) {
       if (script.excluded?.some(hostMatches) || appliedInline.has(script.code)) continue;
       appliedInline.add(script.code);

@@ -134,12 +134,16 @@ else:
   else:
    continue
   break
-inline_entries=assigned_json(root/'Extensions/Advanced/Resources/advanced-inline-rules.js','globalThis.ultimateBlockerInlineRules = ')
+inline_payload=assigned_json(root/'Extensions/Advanced/Resources/advanced-inline-rules.js','globalThis.ultimateBlockerInlineRules = ')
 inline_count=0
-if not isinstance(inline_entries,list): err('advanced-inline-rules.js: not array')
+inline_entries=inline_payload.get('e') if isinstance(inline_payload,dict) else None
+if not isinstance(inline_entries,list) or not all(isinstance(inline_payload.get(key),list) for key in ('x','xi','y','yi','w')):
+ err('advanced-inline-rules.js: bad preindexed structure')
+elif len(inline_payload['x'])!=len(inline_payload['xi']) or len(inline_payload['y'])!=len(inline_payload['yi']):
+ err('advanced-inline-rules.js: index length mismatch')
 else:
  for i,x in enumerate(inline_entries):
-  if not isinstance(x.get('domains'),list) or not x['domains'] or any(not valid_advanced_domain(d) for d in x['domains']): err(f'advanced-inline[{i}]: bad domains'); break
+  if 'domains' in x and (not isinstance(x.get('domains'),list) or not x['domains'] or any(not valid_advanced_domain(d) for d in x['domains'])): err(f'advanced-inline[{i}]: bad domains'); break
   if not isinstance(x.get('scripts'),list) or not x['scripts']: err(f'advanced-inline[{i}]: empty scripts'); break
   for script in x['scripts']:
    if not isinstance(script.get('code'),str) or len(script['code'])<8 or len(script['code'])>100000:
@@ -148,12 +152,21 @@ else:
   else:
    continue
   break
-procedural_entries=assigned_json(root/'Extensions/Advanced/Resources/advanced-procedural-rules.js','globalThis.ultimateBlockerProceduralRules = ')
+procedural_payload=assigned_json(root/'Extensions/Advanced/Resources/advanced-procedural-rules.js','globalThis.ultimateBlockerProceduralRules = ')
 procedural_count=0
-if not isinstance(procedural_entries,list): err('advanced-procedural-rules.js: not array')
+procedural_entries=procedural_payload.get('e') if isinstance(procedural_payload,dict) else None
+if not isinstance(procedural_entries,list) or not all(isinstance(procedural_payload.get(key),list) for key in ('x','xi','y','yi','w')):
+ err('advanced-procedural-rules.js: bad preindexed structure')
+elif len(procedural_payload['x'])!=len(procedural_payload['xi']) or len(procedural_payload['y'])!=len(procedural_payload['yi']):
+ err('advanced-procedural-rules.js: index length mismatch')
 else:
+ index_valid=True
+ for indexes in procedural_payload['xi']+procedural_payload['yi']:
+  if not isinstance(indexes,list) or any(not isinstance(index,int) or index<0 or index>=len(procedural_entries) for index in indexes):
+   index_valid=False; break
+ if not index_valid: err('advanced-procedural-rules.js: bad entry index')
  for i,x in enumerate(procedural_entries):
-  if not isinstance(x.get('domains'),list) or not x['domains'] or any(not valid_advanced_domain(d) for d in x['domains']): err(f'advanced-procedural[{i}]: bad domains'); break
+  if 'domains' in x and (not isinstance(x.get('domains'),list) or not x['domains'] or any(not valid_advanced_domain(d) for d in x['domains'])): err(f'advanced-procedural[{i}]: bad domains'); break
   if not isinstance(x.get('rules'),list) or not x['rules']: err(f'advanced-procedural[{i}]: empty rules'); break
   for rule in x['rules']:
    css=rule.get('css')
@@ -181,6 +194,9 @@ else:
    if not isinstance(entry,dict) or ('target' in entry and not isinstance(entry['target'],str)):
     err(f'advanced-removeparam-rules.js: bad {section} entry')
     break
+ surrogate_redirects=advanced_url_rules.get('surrogateRedirects')
+ if not isinstance(surrogate_redirects,dict) or not surrogate_redirects or any(not isinstance(value,list) or len(value)!=2 or not isinstance(value[0],str) or not isinstance(value[1],list) for value in surrogate_redirects.values()):
+  err('advanced-removeparam-rules.js: bad surrogateRedirects structure')
  removeparam_count=len(advanced_url_rules.get('global',[]))+sum(len(site.get('params',[])) for site in advanced_url_rules.get('sites',[]) if isinstance(site,dict))
  expected_counts={
   'removeparamRules':removeparam_count,

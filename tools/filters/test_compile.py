@@ -1061,6 +1061,30 @@ class Navigation(unittest.TestCase):
         self.assertIn("ubo-acs", names)
 
 
+    def test_preindexed_domain_payload_indexes_and_strips_positive_domains(self):
+        payload = c.preindexed_domain_payload([
+            {"domains": ["example.com", "google.*"], "rules": [{"css": "a"}], "excluded": []},
+            {"domains": ["*"], "rules": [{"css": "b"}]},
+        ])
+        self.assertEqual(payload["x"], ["example.com"])
+        self.assertEqual(payload["xi"], [[0]])
+        self.assertEqual(payload["y"], ["google"])
+        self.assertEqual(payload["yi"], [[0]])
+        self.assertEqual(payload["w"], [["*", 1]])
+        self.assertNotIn("domains", payload["e"][0])
+        self.assertEqual(payload["e"][1]["domains"], ["*"])
+
+    def test_preindexed_domain_payload_keeps_negated_domain_semantics(self):
+        payload = c.preindexed_domain_payload([
+            {"domains": ["example.com", "~sub.example.com"], "rules": [{"css": "a"}]},
+            {"domains": ["~example.com"], "rules": [{"css": "b"}]},
+        ])
+        self.assertEqual(payload["x"], ["example.com"])
+        self.assertEqual(payload["xi"], [[0]])
+        self.assertEqual(payload["w"], [["*", 1]])
+        self.assertEqual(payload["e"][0]["domains"], ["example.com", "~sub.example.com"])
+        self.assertEqual(payload["e"][1]["domains"], ["~example.com"])
+
     def test_early_scriptlet_payload_is_preindexed_and_deduplicated(self):
         payload = c.early_scriptlet_payload([
             {"domains": ["example.com", "google.*", "*"], "scriptlets": [{"name": "set-constant", "args": ["a", "1"]}]},

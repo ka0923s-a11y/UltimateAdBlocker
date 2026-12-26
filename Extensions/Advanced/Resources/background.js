@@ -74,10 +74,55 @@ function applicable(host, rule, ancestorHost = "") {
   return !rule.excluded?.some((domain) => hostMatches(host, domain, ancestorHost));
 }
 
+function applicablePreindexed(host, rule, ancestorHost = "") {
+  // Exact/entity positive domains are deliberately omitted from preindexed
+  // entries: the reverse-index hit already proves one matched. Entries that
+  // keep domains are wildcard/regex/ancestor rules and still need evaluation.
+  if (rule.domains?.length && !rule.domains.some((domain) => hostMatches(host, domain, ancestorHost))) return false;
+  return !rule.excluded?.some((domain) => hostMatches(host, domain, ancestorHost));
+}
+
+function binarySearch(values, needle) {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (values[middle] === needle) return middle;
+    if (values[middle] < needle) low = middle + 1;
+    else high = middle - 1;
+  }
+  return -1;
+}
+
+function preindexedMatches(payload, host, ancestorHost = "") {
+  if (Array.isArray(payload)) return payload;
+  const entries = payload?.e;
+  if (!Array.isArray(entries)) return [];
+  const found = new Set();
+  const labels = host.split(".");
+  const exactDomains = payload.x || [];
+  const exactIndexes = payload.xi || [];
+  for (let i = 0; i < labels.length; i += 1) {
+    if (i === labels.length - 1 && labels.length > 1) break;
+    const at = binarySearch(exactDomains, labels.slice(i).join("."));
+    if (at >= 0) for (const index of exactIndexes[at] || []) found.add(index);
+  }
+  const entity = entityHost(host);
+  const entityDomains = payload.y || [];
+  const entityIndexes = payload.yi || [];
+  const entityLabels = entity.split(".");
+  for (let i = 0; i < entityLabels.length; i += 1) {
+    const at = binarySearch(entityDomains, entityLabels.slice(i).join("."));
+    if (at >= 0) for (const index of entityIndexes[at] || []) found.add(index);
+  }
+  for (const [domain, index] of payload.w || []) {
+    if (hostMatches(host, domain, ancestorHost)) found.add(index);
+  }
+  return [...found].sort((a, b) => a - b).map((index) => entries[index]).filter(Boolean);
+}
+
 const cssIndex = buildDomainIndex(cssRules);
 const scriptletIndex = buildDomainIndex(scriptletRules);
-const inlineIndex = buildDomainIndex(inlineRules);
-const proceduralIndex = buildDomainIndex(proceduralRules);
 
 function matchingCssRules(host, ancestorHost = "") {
   return indexedMatches(cssIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
@@ -137,11 +182,11 @@ function indexedMatches(index, host, ancestorHost = "") {
 
 
 function matchingInlineRuleEntries(host, ancestorHost = "") {
-  return indexedMatches(inlineIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+  return preindexedMatches(inlineRules, host, ancestorHost).filter((rule) => applicablePreindexed(host, rule, ancestorHost));
 }
 
 function matchingProceduralRuleEntries(host, ancestorHost = "") {
-  return indexedMatches(proceduralIndex, host, ancestorHost).filter((rule) => applicable(host, rule, ancestorHost));
+  return preindexedMatches(proceduralRules, host, ancestorHost).filter((rule) => applicablePreindexed(host, rule, ancestorHost));
 }
 
 function matchingProceduralCss(host, ancestorHost = "") {

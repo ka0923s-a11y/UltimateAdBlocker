@@ -95,11 +95,10 @@
   const entity = entityHost(host);
   const entityDomains = payload.y || [];
   const entityIndexes = payload.yi || [];
-  for (let i = 0; i < entityDomains.length; i += 1) {
-    const base = entityDomains[i];
-    if (entity === base || entity.endsWith("." + base)) {
-      for (const index of entityIndexes[i] || []) found.add(index);
-    }
+  const entityLabels = entity.split(".");
+  for (let i = 0; i < entityLabels.length; i += 1) {
+    const at = binarySearch(entityDomains, entityLabels.slice(i).join("."));
+    if (at >= 0) for (const index of entityIndexes[at] || []) found.add(index);
   }
   for (const [domain, index] of payload.w || []) {
     if (hostMatches(domain)) found.add(index);

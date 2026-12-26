@@ -70,31 +70,51 @@
     return value === domain || value.endsWith("." + domain);
   }
 
-  const rules = globalThis.ultimateBlockerInlineRules || [];
-  const exact = new Map();
-  const wildcard = [];
-  rules.forEach((entry, index) => {
-    for (const domain of entry.domains || []) {
-      if (domain === "*" || domain.endsWith(".*") || domain.endsWith(">>") || (domain.startsWith("/") && domain.endsWith("/"))) wildcard.push([domain, index]);
-      else {
-        if (!exact.has(domain)) exact.set(domain, []);
-        exact.get(domain).push(index);
-      }
+  function binarySearch(values, needle) {
+    let low = 0;
+    let high = values.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (values[middle] === needle) return middle;
+      if (values[middle] < needle) low = middle + 1;
+      else high = middle - 1;
     }
-  });
-  const found = new Set();
-  const labels = host.split(".");
-  for (let i = 0; i < labels.length - 1; i += 1) {
-    for (const index of exact.get(labels.slice(i).join(".")) || []) found.add(index);
+    return -1;
   }
-  for (const [domain, index] of wildcard) {
-    if (hostMatches(domain)) found.add(index);
+
+  function matchingInlineEntries(payload) {
+    if (Array.isArray(payload)) return payload;
+    const entries = payload?.e;
+    if (!Array.isArray(entries)) return [];
+    const found = new Set();
+    const labels = host.split(".");
+    const exactDomains = payload.x || [];
+    const exactIndexes = payload.xi || [];
+    for (let i = 0; i < labels.length; i += 1) {
+      if (i === labels.length - 1 && labels.length > 1) break;
+      const at = binarySearch(exactDomains, labels.slice(i).join("."));
+      if (at >= 0) for (const index of exactIndexes[at] || []) found.add(index);
+    }
+    const entity = entityHost(host);
+    const entityDomains = payload.y || [];
+    const entityIndexes = payload.yi || [];
+    const entityLabels = entity.split(".");
+    for (let i = 0; i < entityLabels.length; i += 1) {
+      const at = binarySearch(entityDomains, entityLabels.slice(i).join("."));
+      if (at >= 0) for (const index of entityIndexes[at] || []) found.add(index);
+    }
+    for (const [domain, index] of payload.w || []) {
+      if (hostMatches(domain)) found.add(index);
+    }
+    return [...found].sort((a, b) => a - b).map((index) => entries[index]).filter(Boolean);
   }
+
   const applied = globalThis.ultimateBlockerInlineApplied || new Set();
   globalThis.ultimateBlockerInlineApplied = applied;
-  for (const index of [...found].sort((a, b) => a - b)) {
-    const entry = rules[index];
-    if (!(entry.domains || []).some((domain) => hostMatches(domain))) continue;
+  for (const entry of matchingInlineEntries(globalThis.ultimateBlockerInlineRules || [])) {
+    // Positive exact/entity domains are proved by the preindex. Entries that
+    // retain domains are wildcard/regex/ancestor-scoped and still need a check.
+    if (entry.domains?.length && !(entry.domains || []).some((domain) => hostMatches(domain))) continue;
     if ((entry.excluded || []).some((domain) => hostMatches(domain))) continue;
     for (const script of entry.scripts || []) {
       if ((script.excluded || []).some((domain) => hostMatches(domain))) continue;
