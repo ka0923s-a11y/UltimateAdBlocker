@@ -3,7 +3,7 @@
  * https://github.com/AdGuardSoftwareLimited/ext-extended-css#readme
  * Copyright (c) 2026 AdGuard. Licensed GPL-3.0
  */
-var ExtendedCss = (function () {
+var ExtendedCss = globalThis.ExtendedCss || (function () {
     'use strict';
 
     const LEFT_SQUARE_BRACKET = '[';

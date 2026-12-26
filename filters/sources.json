@@ -5,6 +5,10 @@
       "url": "https://easylist.to/easylist/easyprivacy.txt",
       "license": "GPL-3.0 / CC BY-SA 3.0"
     },
+    "easylist.txt": {
+      "url": "https://easylist-downloads.adblockplus.org/easylist.txt",
+      "license": "GPL-3.0 / CC BY-SA 3.0"
+    },
     "advblock.txt": {
       "url": "https://easylist-downloads.adblockplus.org/advblock.txt",
       "license": "CC BY 3.0 (RU AdList)"
@@ -143,6 +147,10 @@
       "sources": [
         {
           "file": "adguard-base.txt",
+          "cosmetic": false
+        },
+        {
+          "file": "easylist.txt",
           "cosmetic": false
         },
         {
@@ -298,6 +306,10 @@
       "sources": [
         {
           "file": "adguard-base.txt",
+          "network": false
+        },
+        {
+          "file": "easylist.txt",
           "network": false
         },
         {

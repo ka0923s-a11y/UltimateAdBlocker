@@ -5,7 +5,7 @@ The original copyright notices and Rinse Source License are retained in LICENSE
 and LICENSES.md. Under that license this derivative uses a different name and a
 new icon, and it must not be sold or offered in any app store.
 
-Filter rules derived from EasyPrivacy, RU AdList, Fanboy's Annoyance List,
+Filter rules derived from EasyList, EasyPrivacy, RU AdList, Fanboy's Annoyance List,
 EasyList Cookie List, AdGuard Filters (Base, Tracking Protection, Japanese, Mobile Ads, Annoyances and Social),
 uBlock Origin uAssets, HaGeZi Multi LIGHT, OISD small,
 and Phishing URL Blocklist remain under their own licenses as described in LICENSES.md.

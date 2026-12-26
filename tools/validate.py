@@ -201,15 +201,15 @@ advanced_manifest=manifest.get('advanced',{})
 advanced_total=len(advanced_rules)+scriptlet_count+inline_count+procedural_count+sum(advanced_manifest.get(key,0) for key in ('removeparamRules','urlskipRules','uritransformRules','replaceRules','methodBlockRules','cspRules','headerBlockRules','permissionRules','navigationBlockRules','networkBlockRules'))
 if advanced_manifest.get('cssRules')!=len(advanced_rules) or advanced_manifest.get('scriptletRules')!=scriptlet_count or advanced_manifest.get('inlineRules')!=inline_count or advanced_manifest.get('proceduralRules')!=procedural_count or advanced_manifest.get('rules')!=advanced_total: err('advanced manifest count mismatch')
 library=(root/'Extensions/Advanced/Resources/advanced-scriptlets.js').read_text()
-if 'globalThis.ultimateBlockerScriptlets = scriptlets;' not in library or re.search(r'^(import|export)\s',library,re.M): err('advanced-scriptlets.js: bad classic-script wrapper')
+if not re.search(r'globalThis\.ultimateBlockerScriptlets\s*=\s*scriptlets\s*;',library) or re.search(r'^(import|export)\s',library,re.M): err('advanced-scriptlets.js: bad classic-script wrapper')
 else:
- start=library.find('var scriptletsMap = {')
- end=library.find('\n};',start)
+ map_start=re.search(r'var\s+scriptletsMap\s*=\s*\{',library)
+ end=library.find('};',map_start.end() if map_start else -1)
  supported=set()
- if start>=0 and end>start:
-  for line in library[start+len('var scriptletsMap = {'):end].splitlines():
-   m=re.match(r'\s*(?:"([^"]+)"|([A-Za-z0-9_$-]+))\s*:',line)
-   if m: supported.add(m.group(1) or m.group(2))
+ if map_start and end>map_start.end():
+  segment=library[map_start.end():end]
+  for m in re.finditer(r'(?:^|,)\s*(?:"([^"]+)"|([A-Za-z0-9_$-]+))\s*:',segment):
+   supported.add(m.group(1) or m.group(2))
  used={sc['name'] for entry in scriptlet_entries for sc in entry.get('scriptlets',[]) if isinstance(sc,dict)}
  missing=sorted(used-supported)
  if missing: err('advanced-scriptlets.js: missing implementations for '+','.join(missing[:8]))

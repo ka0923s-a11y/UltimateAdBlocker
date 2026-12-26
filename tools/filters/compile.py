@@ -1472,15 +1472,14 @@ def supported_scriptlet_names() -> set[str]:
         text = path.read_text()
     except OSError:
         return set()
-    start = text.find("var scriptletsMap = {")
-    end = text.find("\n};", start)
-    if start < 0 or end <= start:
+    map_start = re.search(r"var\s+scriptletsMap\s*=\s*\{", text)
+    end = text.find("};", map_start.end() if map_start else -1)
+    if not map_start or end <= map_start.end():
         return set()
     names = set()
-    for line in text[start + len("var scriptletsMap = {"):end].splitlines():
-        match = re.match(r'\s*(?:"([^"]+)"|([A-Za-z0-9_$-]+))\s*:', line)
-        if match:
-            names.add(match.group(1) or match.group(2))
+    segment = text[map_start.end():end]
+    for match in re.finditer(r'(?:^|,)\s*(?:"([^"]+)"|([A-Za-z0-9_$-]+))\s*:', segment):
+        names.add(match.group(1) or match.group(2))
     return names
 
 
@@ -3266,6 +3265,112 @@ def compile_advanced_procedural(cache: Path, list_order: list[str] | None = None
     return out
 
 
+EARLY_SCRIPTLET_NAMES = {
+    # Inline/property/timer aborts are the time-critical core of anti-adblock
+    # protection. Other scriptlets still run through the regular targeted path.
+    "abort-current-inline-script",
+    "ubo-acs",
+    "abort-on-property-read",
+    "abort-on-property-write",
+    "ubo-aopr",
+    "ubo-aopw",
+    "abort-on-stack-trace",
+    "prevent-setTimeout",
+    "prevent-setInterval",
+    "ubo-nostif",
+    "ubo-nosiif",
+    "prevent-addEventListener",
+    "ubo-aeld",
+    "prevent-window-open",
+    "ubo-nowoif",
+    "prevent-fetch",
+    "prevent-xhr",
+    "prevent-eval",
+    "ubo-no-fetch-if",
+    "ubo-no-xhr-if",
+    "ubo-noeval-if",
+    "json-prune",
+    "xml-prune",
+    "set-constant",
+    "ubo-set",
+    # Network-surrogate APIs are also timing-critical: pages often probe
+    # adsbygoogle/GPT/IMA immediately after their blocked scripts would have run.
+    "googlesyndication_adsbygoogle.js",
+    "googlesyndication-adsbygoogle",
+    "googletagservices_gpt.js",
+    "googletagservices-gpt",
+    "googletagmanager_gtm.js",
+    "google-ima.js",
+    "google-ima3",
+    "google-ima3-dai",
+    "amazon_apstag.js",
+    "amazon-apstag",
+    "prebid",
+    "prevent-bab",
+    "prevent-fab-3.2.0",
+    "fuckadblock.js-3.2.0",
+}
+
+
+def early_scriptlet_payload(entries: list[dict]) -> dict:
+    """Serialize time-critical scriptlets as a pre-indexed, deduplicated payload.
+
+    A registered document_start script cannot afford to build a host index in
+    every frame. The compiler therefore emits exact/entity reverse indexes and
+    deduplicates repeated scriptlet invocations once at build time.
+    """
+    exact: dict[str, list[int]] = defaultdict(list)
+    entity: dict[str, list[int]] = defaultdict(list)
+    wildcard: list[list] = []
+    scriptlet_ids: dict[str, int] = {}
+    scriptlets: list[dict] = []
+    packed_entries: list[dict] = []
+
+    def scriptlet_id(scriptlet: dict) -> int:
+        key = json.dumps(scriptlet, separators=(",", ":"), sort_keys=True)
+        if key not in scriptlet_ids:
+            scriptlet_ids[key] = len(scriptlets)
+            scriptlets.append(scriptlet)
+        return scriptlet_ids[key]
+
+    for index, entry in enumerate(entries):
+        packed = {"s": [scriptlet_id(scriptlet) for scriptlet in entry.get("scriptlets", [])]}
+        if entry.get("excluded"):
+            packed["x"] = entry["excluded"]
+        packed_entries.append(packed)
+        for domain in entry.get("domains", []):
+            if domain.endswith(".*"):
+                entity[domain[:-2]].append(index)
+            elif domain == "*" or domain.endswith(">>") or (domain.startswith("/") and domain.endswith("/")):
+                wildcard.append([domain, index])
+            else:
+                exact[domain].append(index)
+    exact_domains = sorted(exact)
+    entity_domains = sorted(entity)
+    return {
+        "x": exact_domains,
+        "xi": [exact[domain] for domain in exact_domains],
+        "y": entity_domains,
+        "yi": [entity[domain] for domain in entity_domains],
+        "w": wildcard,
+        "e": packed_entries,
+        "s": scriptlets,
+    }
+
+
+def filter_early_scriptlets(entries: list[dict]) -> list[dict]:
+    out = []
+    for entry in entries:
+        scriptlets = [scriptlet for scriptlet in entry.get("scriptlets", []) if scriptlet.get("name") in EARLY_SCRIPTLET_NAMES]
+        if not scriptlets:
+            continue
+        item = {"domains": entry.get("domains", []), "scriptlets": scriptlets}
+        if entry.get("excluded"):
+            item["excluded"] = entry["excluded"]
+        out.append(item)
+    return out
+
+
 AFFINITY_BY_BLOCKER = {
     "Ads": {"general"},
     "Cosmetic": {"general"},
@@ -3364,6 +3469,13 @@ def main() -> int:
         + json.dumps(advanced_scriptlets, separators=(",", ":"))
         + ";\n"
     )
+    early_scriptlets = filter_early_scriptlets(advanced_scriptlets)
+    early_scriptlet_dest = ROOT / "Extensions/Advanced/Resources/advanced-scriptlet-core-rules.js"
+    early_scriptlet_dest.write_text(
+        "globalThis.ultimateBlockerScriptletCoreRules = "
+        + json.dumps(early_scriptlet_payload(early_scriptlets), separators=(",", ":"))
+        + ";\n"
+    )
     inline_scripts = compile_advanced_inline(cache, list(config["lists"]))
     inline_count = sum(len(item["scripts"]) for item in inline_scripts)
     inline_dest = ROOT / "Extensions/Advanced/Resources/advanced-inline-rules.js"
@@ -3457,7 +3569,7 @@ def main() -> int:
         rules_digest.update(b"\0")
         rules_digest.update(output.read_bytes())
         rules_digest.update(b"\0")
-    for output in (advanced_dest, scriptlet_dest, inline_dest, procedural_dest, removeparam_dest):
+    for output in (advanced_dest, scriptlet_dest, early_scriptlet_dest, inline_dest, procedural_dest, removeparam_dest):
         rules_digest.update(output.name.encode())
         rules_digest.update(b"\0")
         rules_digest.update(output.read_bytes())

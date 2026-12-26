@@ -338,7 +338,7 @@ async function main() {
   if (!plan.videoShield) fallbackVideoShield();
   if (plan.scriptlets && !plan.scriptsApplied) fallbackScriptlets();
 
-  applyProcedural(plan.procedural);
+  if (!globalThis.ultimateBlockerProceduralEarly) applyProcedural(plan.procedural);
 
   const css = typeof plan.css === "string" ? plan.css : "";
   if (!css.trim() || plan.cssApplied) return;

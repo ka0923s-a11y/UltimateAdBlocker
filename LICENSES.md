@@ -71,6 +71,7 @@ they sell, subject to each license's terms.
 
 | List | Source | License |
 |---|---|---|
+| EasyList | https://easylist.to | GPL-3.0 or CC BY-SA 3.0 (we use CC BY-SA 3.0) |
 | EasyPrivacy | https://easylist.to | GPL-3.0 or CC BY-SA 3.0 (we use CC BY-SA 3.0) |
 | RU AdList (`advblock.txt`) | https://forums.lanik.us/viewforum.php?f=102 | CC BY 3.0 |
 | Fanboy's Annoyance List | https://easylist.to | CC BY 3.0 |
@@ -89,7 +90,7 @@ they sell, subject to each license's terms.
 
 Attribution:
 
-- EasyPrivacy, Fanboy's Annoyance List and EasyList Cookie List:
+- EasyList, EasyPrivacy, Fanboy's Annoyance List and EasyList Cookie List:
   "The EasyList authors (https://easylist.to/)"
 - RU AdList: the RU AdList authors and contributors
 - AdGuard filters: AdGuard (https://adguard.com/) and the AdGuardFilters contributors

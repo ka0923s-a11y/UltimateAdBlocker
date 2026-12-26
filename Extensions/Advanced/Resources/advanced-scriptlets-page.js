@@ -35,6 +35,18 @@
     return parts.slice(-2).join(".");
   }
 
+  function entityHost(host) {
+    const parts = String(host || "").split(".").filter(Boolean);
+    if (parts.length <= 2 || host.includes(":")) return parts[0] || host;
+    for (let length = 2; length <= Math.min(3, parts.length - 1); length += 1) {
+      if (platformPublicSuffixes.has(parts.slice(-length).join("."))) return parts.slice(0, -length).join(".");
+    }
+    const second = parts[parts.length - 2];
+    const tld = parts[parts.length - 1];
+    if (tld.length === 2 && organizationalPrefixes.has(second) && parts.length >= 3) return parts.slice(0, -2).join(".");
+    return parts.slice(0, -1).join(".");
+  }
+
   function hostMatchesOn(targetHost, domain) {
     if (domain.length > 2 && domain.startsWith("/") && domain.endsWith("/")) {
       try {
@@ -46,8 +58,8 @@
     if (domain === "*") return true;
     if (domain.endsWith(".*")) {
       const base = domain.slice(0, -2);
-      const entity = registrableHost(targetHost);
-      return entity === base || entity.startsWith(base + ".");
+      const entity = entityHost(targetHost);
+      return entity === base || entity.endsWith("." + base);
     }
     return targetHost === domain || targetHost.endsWith("." + domain);
   }

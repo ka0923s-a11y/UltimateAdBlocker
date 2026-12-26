@@ -32,6 +32,18 @@ function registrableHost(host) {
   return parts.slice(-2).join(".");
 }
 
+function entityHost(host) {
+  const parts = String(host || "").split(".").filter(Boolean);
+  if (parts.length <= 2 || host.includes(":")) return parts[0] || host;
+  for (let length = 2; length <= Math.min(3, parts.length - 1); length += 1) {
+    if (platformPublicSuffixes.has(parts.slice(-length).join("."))) return parts.slice(0, -length).join(".");
+  }
+  const second = parts[parts.length - 2];
+  const tld = parts[parts.length - 1];
+  if (tld.length === 2 && organizationalPrefixes.has(second) && parts.length >= 3) return parts.slice(0, -2).join(".");
+  return parts.slice(0, -1).join(".");
+}
+
 function hostMatches(host, domain, ancestorHost = "") {
   if (domain.endsWith(">>")) {
     return Boolean(ancestorHost) && hostMatches(ancestorHost, domain.slice(0, -2), "");
@@ -51,8 +63,8 @@ function hostMatches(host, domain, ancestorHost = "") {
   if (domain === "*") return true;
   if (domain.endsWith(".*")) {
     const base = domain.slice(0, -2);
-    const entity = registrableHost(host);
-    return entity === base || entity.startsWith(base + ".");
+    const entity = entityHost(host);
+    return entity === base || entity.endsWith("." + base);
   }
   return host === domain || host.endsWith("." + domain);
 }
@@ -418,35 +430,70 @@ function videoShieldContentScriptRegistration(sites) {
     world: "MAIN",
     persistAcrossSessions: true,
   };
-  if (excludeMatches.length) registration.excludeMatches = excludeMatches;
-  return [registration];
+  const proceduralRegistration = {
+    id: "ultimateblocker-procedural-early",
+    js: ["extended-css.js", "advanced-procedural-rules.js", "procedural-page.js"],
+    matches: ["http://*/*", "https://*/*"],
+    allFrames: true,
+    runAt: "document_start",
+    persistAcrossSessions: true,
+  };
+  const inlineRegistration = {
+    id: "ultimateblocker-inline-early",
+    js: ["advanced-inline-rules.js", "inline-page.js"],
+    matches: ["http://*/*", "https://*/*"],
+    allFrames: true,
+    runAt: "document_start",
+    world: "MAIN",
+    persistAcrossSessions: true,
+  };
+  const scriptletCoreRegistration = {
+    id: "ultimateblocker-scriptlet-core-early",
+    js: ["advanced-scriptlets.js", "advanced-scriptlet-core-rules.js", "scriptlet-core-page.js"],
+    matches: ["http://*/*", "https://*/*"],
+    allFrames: true,
+    runAt: "document_start",
+    world: "MAIN",
+    persistAcrossSessions: true,
+  };
+  if (excludeMatches.length) {
+    registration.excludeMatches = excludeMatches;
+    proceduralRegistration.excludeMatches = excludeMatches;
+    inlineRegistration.excludeMatches = excludeMatches;
+    scriptletCoreRegistration.excludeMatches = excludeMatches;
+  }
+  return [registration, proceduralRegistration, inlineRegistration, scriptletCoreRegistration];
 }
 
 async function writeVideoShieldContentScriptRegistration(knownSites) {
   const sites = Array.isArray(knownSites) ? knownSites : await nativeAllowlistSites();
   const key = allowlistKey(sites);
   if (key === videoShieldRegistrationKey && videoShieldRegistered) return true;
-  const id = "ultimateblocker-video-shield-main";
+  const ids = ["ultimateblocker-video-shield-main", "ultimateblocker-procedural-early", "ultimateblocker-inline-early", "ultimateblocker-scriptlet-core-early"];
   try {
     if (typeof browser.scripting.unregisterContentScripts === "function") {
-      await browser.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
+      await browser.scripting.unregisterContentScripts({ ids }).catch(() => {});
     }
     const scripts = videoShieldContentScriptRegistration(sites);
-    try {
-      await browser.scripting.registerContentScripts(scripts);
-    } catch (_) {
-      // Some Safari builds reject persistence even though they support
-      // registered MAIN-world scripts. In-memory registration is still useful.
-      const unpersisted = scripts.map((script) => {
+    let registered = 0;
+    for (const script of scripts) {
+      try {
+        await browser.scripting.registerContentScripts([script]);
+        registered += 1;
+      } catch (_) {
+        // Some Safari builds reject persistence even though they support
+        // registered document_start scripts. In-memory registration is still useful.
         const copy = { ...script };
         delete copy.persistAcrossSessions;
-        return copy;
-      });
-      await browser.scripting.registerContentScripts(unpersisted);
+        try {
+          await browser.scripting.registerContentScripts([copy]);
+          registered += 1;
+        } catch (_) {}
+      }
     }
     videoShieldRegistrationKey = key;
-    videoShieldRegistered = true;
-    return true;
+    videoShieldRegistered = registered === scripts.length;
+    return videoShieldRegistered;
   } catch (_) {
     return false;
   }

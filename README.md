@@ -4,8 +4,9 @@ iOS Safari向けの広告ブロッカーです。Safariコンテンツブロッ�
 
 ## 特徴
 
-- 568,288件の静的Safariコンテンツブロッカールール
-- 41,885件の高度ルール（CSS修復、scriptlet、inline JavaScript修復、procedural cosmetic近似）
+- 568,147件の静的Safariコンテンツブロッカールール
+- 42,218件の高度ルール（CSS修復、scriptlet、inline JavaScript修復、procedural cosmetic近似）
+- document_startで動くearly anti-adblock scriptlet・procedural cosmeticエンジン
 - HLS/DASH/VAST/VMAP/Twitch SSAIを含む動画広告対策
 - YouTube専用拡張と、汎用動画サイト向けAdvanced拡張
 - サイト別許可リスト、広告ブロック検出回避、ページ修復機能

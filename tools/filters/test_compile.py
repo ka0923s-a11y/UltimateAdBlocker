@@ -1054,5 +1054,26 @@ class Navigation(unittest.TestCase):
         self.assertEqual(out[-1]["action"]["type"], "ignore-previous-rules")
 
 
+    def test_supported_scriptlets_include_minified_map_entries(self):
+        names = c.supported_scriptlet_names()
+        self.assertGreater(len(names), 400)
+        self.assertIn("abort-current-inline-script", names)
+        self.assertIn("ubo-acs", names)
+
+
+    def test_early_scriptlet_payload_is_preindexed_and_deduplicated(self):
+        payload = c.early_scriptlet_payload([
+            {"domains": ["example.com", "google.*", "*"], "scriptlets": [{"name": "set-constant", "args": ["a", "1"]}]},
+            {"domains": ["example.com"], "scriptlets": [{"name": "set-constant", "args": ["a", "1"]}]},
+        ])
+        self.assertEqual(payload["x"], ["example.com"])
+        self.assertEqual(payload["xi"], [[0, 1]])
+        self.assertEqual(payload["y"], ["google"])
+        self.assertEqual(payload["yi"], [[0]])
+        self.assertEqual(payload["w"], [["*", 0]])
+        self.assertEqual(len(payload["s"]), 1)
+        self.assertEqual(payload["e"][0]["s"], [0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,8 +16,8 @@
     if (!host || !domain) return false;
     if (domain.endsWith(".*")) {
       const base = domain.slice(0, -2);
-      const entity = registrableHost(host);
-      return entity === base || entity.startsWith(base + ".");
+      const entity = entityHost(host);
+      return entity === base || entity.endsWith("." + base);
     }
     return host === domain || host.endsWith("." + domain);
   }
@@ -212,6 +212,18 @@
     "firebaseapp.com", "herokuapp.com", "azurewebsites.net", "workers.dev",
     "r2.dev", "trycloudflare.com", "appspot.com", "weebly.com", "wixsite.com",
   ]);
+
+  function entityHost(host) {
+    const parts = String(host || "").split(".").filter(Boolean);
+    if (parts.length <= 2 || host.includes(":")) return parts[0] || host;
+    for (let length = 2; length <= Math.min(3, parts.length - 1); length += 1) {
+      if (platformPublicSuffixes.has(parts.slice(-length).join("."))) return parts.slice(0, -length).join(".");
+    }
+    const second = parts[parts.length - 2];
+    const tld = parts[parts.length - 1];
+    if (tld.length === 2 && organizationalPrefixes.has(second) && parts.length >= 3) return parts.slice(0, -2).join(".");
+    return parts.slice(0, -1).join(".");
+  }
 
   function registrableHost(host) {
     const parts = String(host || "").split(".").filter(Boolean);
@@ -3512,6 +3524,43 @@
     } catch (_) {}
   }
 
+  function invokeMainScriptlet(name, args = []) {
+    const library = globalThis.ultimateBlockerScriptlets;
+    if (!library || typeof library.getScriptletFunction !== "function") return false;
+    const applied = globalThis.ultimateBlockerScriptletsApplied || new Set();
+    globalThis.ultimateBlockerScriptletsApplied = applied;
+    const key = name + "\n" + JSON.stringify(args);
+    if (applied.has(key)) return true;
+    const invoke = library.getScriptletFunction(name);
+    if (typeof invoke !== "function") return false;
+    applied.add(key);
+    try {
+      invoke({
+        name,
+        args,
+        domainName: location.hostname.toLowerCase().replace(/\.$/, ""),
+        engine: "ultimateblocker-advanced",
+        ruleText: "#%#//scriptlet('" + name + "')",
+        uniqueId: "ultimateblocker",
+        verbose: false,
+      }, args);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyBlockedScriptSurrogate(src) {
+    const url = String(src || "").toLowerCase();
+    if (!url) return;
+    if (url.includes("adsbygoogle.js") || url.includes("googlesyndication.com/pagead/")) invokeMainScriptlet("googlesyndication_adsbygoogle.js");
+    if ((url.includes("googletagservices.com") || url.includes("doubleclick.net") || url.includes("googlesyndication.com/tag/js/")) && url.includes("gpt.js")) invokeMainScriptlet("googletagservices_gpt.js");
+    if (url.includes("googletagmanager.com/gtm.js") || url.includes("googletagmanager.com/gtag/js")) invokeMainScriptlet("googletagmanager_gtm.js");
+    if (url.includes("amazon-adsystem.com") && url.includes("apstag")) invokeMainScriptlet("amazon_apstag.js");
+    if (url.includes("instream/ad_status.js")) invokeMainScriptlet("set-constant", ["google_ad_status", "1"]);
+    if (url.includes("nobab2.js") || url.includes("fuckadblock") || url.includes("blockadblock")) invokeMainScriptlet("prevent-bab");
+  }
+
   document.addEventListener("error", (event) => {
     if (recoverRedirectedElement(event.target)) {
       // The original static-block network error is an implementation detail.
@@ -5616,6 +5665,7 @@
     const node = event.target;
     if (!(node instanceof HTMLScriptElement)) return;
     const src = String(node.src || "");
+    applyBlockedScriptSurrogate(src);
     const noopScriptRedirect = networkRedirectRules(src, "GET", "script")
       .some((entry) => /^(?:noopjs|noop\.js|noop\.txt|nooptext|empty|none)$/i.test(String(entry.replacement || "")));
     if (noopScriptRedirect) {
@@ -5639,6 +5689,120 @@
     if (/imasdk\.googleapis\.com\/js\/sdkloader\/ima3(?:_dai)?(?:_debug)?(?:\.js|[?#])/i.test(src)) installGoogleImaCompat();
     if (/imasdk\.googleapis\.com\/pal\/sdkloader\/pal(?:_debug)?(?:\.js|[?#])/i.test(src)) installGooglePalCompat();
   }, true);
+
+
+  // Generic anti-adblock scripts often insert a small bait element with an
+  // obvious ad name, then treat zero measurements as proof that a content
+  // blocker hid it. Only spoof measurements for such clearly ad-labelled
+  // elements, and only when they really collapsed; normal page layout and
+  // non-ad widgets keep their real values.
+  function adMeasurementBait(element) {
+    if (!(element instanceof Element)) return false;
+    const className = typeof element.className === "string" ? element.className : "";
+    const identity = `${element.id || ""} ${className}`.toLowerCase();
+    if (!identity.trim()) return false;
+    return /(?:^|[\s_-])(?:ad|ads|adsbox|adbox|adsbygoogle|ad-banner|ad-container|ad-wrapper|ad-slot|ad-unit|ad-placeholder|adslot|adunit|adcontainer|adwrapper|adplaceholder|advertisement|advertising|advert|sponsored|sponsor|text-ad)(?:$|[\s_-])/i.test(identity);
+  }
+
+  function visibleBaitRect(rect) {
+    const left = Number(rect.left ?? rect.x ?? 0);
+    const top = Number(rect.top ?? rect.y ?? 0);
+    const width = 300;
+    const height = 250;
+    return {
+      x: left,
+      y: top,
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      toJSON() {
+        return { x: this.x, y: this.y, left: this.left, top: this.top, width: this.width, height: this.height, right: this.right, bottom: this.bottom };
+      },
+    };
+  }
+
+  function collapsedRect(rect) {
+    const width = Number(rect.width ?? ((rect.right ?? 0) - (rect.left ?? 0)));
+    const height = Number(rect.height ?? ((rect.bottom ?? 0) - (rect.top ?? 0)));
+    return width === 0 && height === 0;
+  }
+
+  function installAdMeasurementShield() {
+    if (globalThis.ultimateBlockerAdMeasurementShield === true) return;
+    globalThis.ultimateBlockerAdMeasurementShield = true;
+    for (const [property, fallback] of [["offsetWidth", 300], ["offsetHeight", 250], ["clientWidth", 300], ["clientHeight", 250]]) {
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, property);
+      if (!descriptor?.get) continue;
+      try {
+        Object.defineProperty(HTMLElement.prototype, property, {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get() {
+            const value = Reflect.apply(descriptor.get, this, []);
+            return value === 0 && adMeasurementBait(this) ? fallback : value;
+          },
+        });
+      } catch (_) {}
+    }
+    const offsetParentDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    if (offsetParentDescriptor?.get) {
+      try {
+        Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+          configurable: true,
+          enumerable: offsetParentDescriptor.enumerable,
+          get() {
+            const value = Reflect.apply(offsetParentDescriptor.get, this, []);
+            return value === null && adMeasurementBait(this) ? (this.parentElement || document.body) : value;
+          },
+        });
+      } catch (_) {}
+    }
+    const originalGetComputedStyle = typeof window.getComputedStyle === "function" ? window.getComputedStyle : null;
+    if (originalGetComputedStyle) {
+      try {
+        window.getComputedStyle = function patchedAdBaitComputedStyle(element, pseudoElement) {
+          const style = Reflect.apply(originalGetComputedStyle, window, [element, pseudoElement]);
+          if (pseudoElement || !adMeasurementBait(element)) return style;
+          return new Proxy(style, {
+            get(target, property) {
+              if (property === "display" && target.display === "none") return "block";
+              if (property === "visibility" && target.visibility === "hidden") return "visible";
+              if (property === "opacity" && target.opacity === "0") return "1";
+              if (property === "getPropertyValue") {
+                return (name) => {
+                  const key = String(name || "").toLowerCase();
+                  if (key === "display" && target.display === "none") return "block";
+                  if (key === "visibility" && target.visibility === "hidden") return "visible";
+                  if (key === "opacity" && target.opacity === "0") return "1";
+                  return target.getPropertyValue(key);
+                };
+              }
+              const value = Reflect.get(target, property);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+        };
+      } catch (_) {}
+    }
+    for (const method of ["getBoundingClientRect", "getClientRects"]) {
+      const original = Element.prototype[method];
+      if (typeof original !== "function") continue;
+      try {
+        Element.prototype[method] = function patchedAdBaitMeasurement(...args) {
+          const result = Reflect.apply(original, this, args);
+          if (!adMeasurementBait(this)) return result;
+          if (method === "getBoundingClientRect") return collapsedRect(result) ? visibleBaitRect(result) : result;
+          const first = result[0];
+          if (!result.length) return [visibleBaitRect({ left: 0, top: 0 })];
+          return first && collapsedRect(first) ? [visibleBaitRect(first)] : result;
+        };
+      } catch (_) {}
+    }
+  }
+  installAdMeasurementShield();
 
   const nativeSendBeacon = navigator.sendBeacon;
   if (typeof nativeSendBeacon === "function") {
