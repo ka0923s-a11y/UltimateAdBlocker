@@ -323,6 +323,12 @@
     return cleanedTrackingUrl(skipped || transformed || value, baseUrl);
   }
 
+
+  function sanitizedSubresourceUrl(value, kind) {
+    const transformed = transformedRequestUrl(value, location.href, kind);
+    return cleanedTrackingUrl(transformed || value, location.href);
+  }
+
   const nativeReplaceState = history.replaceState;
   function stripLocationTrackingParams() {
     const cleaned = cleanedTrackingUrl(location.href, location.href);
@@ -608,13 +614,43 @@
     try { return document.querySelector("base[target]")?.getAttribute("target") || ""; } catch (_) { return ""; }
   }
 
+  function namedBrowsingContextExists(name) {
+    if (!name) return false;
+    try {
+      if (window.top?.name === name) return true;
+      let scope = window;
+      while (scope) {
+        if (scope.frames?.[name]) return true;
+        if (scope === scope.parent) break;
+        scope = scope.parent;
+      }
+    } catch (_) {}
+    try {
+      for (const frame of document.querySelectorAll("iframe[name],frame[name]")) {
+        if (frame.getAttribute("name") === name) return true;
+      }
+    } catch (_) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        for (const frame of window.parent.document.querySelectorAll("iframe[name],frame[name]")) {
+          if (frame.getAttribute("name") === name) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function navigationKindForTarget(target) {
-    const normalized = String(target || "").toLowerCase();
+    const raw = String(target || "");
+    const normalized = raw.toLowerCase();
+    if (!raw || normalized === "_self") return window === window.top ? "document" : "subdocument";
     if (normalized === "_blank" || normalized === "_top") return "document";
     if (normalized === "_parent") {
       try { return window.parent === window.top ? "document" : "subdocument"; } catch (_) {}
     }
-    return window === window.top ? "document" : "subdocument";
+    try { if (window.top?.name === raw) return "document"; } catch (_) {}
+    if (namedBrowsingContextExists(raw)) return "subdocument";
+    return "document";
   }
 
   function blockedDocumentNavigationUrl(value, method, target) {
@@ -636,7 +672,6 @@
       const effective = cleaned || href;
       if (blockedDocumentNavigationUrl(effective, "GET", link.getAttribute("target") || defaultNavigationTarget())) {
         event.preventDefault();
-        event.stopPropagation();
         return;
       }
       if (cleaned && cleaned !== link.href) link.href = cleaned;
@@ -648,10 +683,10 @@
     const submitter = event.submitter;
     const action = submitter?.getAttribute?.("formaction") || form.getAttribute("action") || form.action;
     const method = submitter?.getAttribute?.("formmethod") || form.getAttribute("method") || "GET";
+    if (String(method).toLowerCase() === "dialog") return;
     const cleaned = sanitizedNavigationUrl(action, location.href);
     if (blockedDocumentNavigationUrl(cleaned || action, method, submitter?.getAttribute?.("formtarget") || form.getAttribute("target") || defaultNavigationTarget())) {
       event.preventDefault();
-      event.stopPropagation();
       return;
     }
     if (!cleaned) return;
@@ -665,6 +700,7 @@
     HTMLFormElement.prototype.submit = function ultimateBlockerFormSubmit() {
       const action = this.getAttribute("action") || this.action;
       const method = this.getAttribute("method") || "GET";
+      if (String(method).toLowerCase() === "dialog") return nativeFormSubmit.call(this);
       const cleaned = sanitizedNavigationUrl(action, location.href);
       if (blockedDocumentNavigationUrl(cleaned || action, method, this.getAttribute("target") || defaultNavigationTarget())) return undefined;
       if (cleaned && cleaned !== this.action) this.action = cleaned;
@@ -680,7 +716,8 @@
           const original = String(args[0]);
           if (original.trim()) {
             const cleaned = sanitizedNavigationUrl(original, location.href);
-            if (blockedDocumentNavigationUrl(cleaned || original, "GET", "_blank")) return null;
+            const targetName = args.length < 2 || args[1] == null || String(args[1]) === "" ? "_blank" : String(args[1]);
+            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return null;
             if (cleaned && cleaned !== original) {
               args = [...args];
               args[0] = cleaned;
@@ -1890,7 +1927,10 @@
   function blockedReplacementUrl(value, kind, fallback) {
     if (!value) return "";
     const rules = networkBlockRules(value, "GET", kind);
-    if (!rules.length) return "";
+    if (!rules.length) {
+      const cleaned = sanitizedSubresourceUrl(value, kind);
+      return cleaned && cleaned !== absolutePageUrl(value) ? cleaned : "";
+    }
     // Once an independent hard block matched, conditional redirect-rule entries
     // are also allowed to supply their substitute. They must not decide whether
     // to block (that is why rules above excludes them), but after the block they
@@ -2561,15 +2601,15 @@
             headers: { "Content-Type": payload.type },
           }), absolutePageUrl(url)));
         }
-        const transformed = transformedRequestUrl(url, location.href, "fetch");
-        if (transformed) {
+        const rewritten = sanitizedSubresourceUrl(url, "fetch");
+        if (rewritten && rewritten !== absolutePageUrl(url)) {
           args = [...args];
           if (typeof args[0] === "string" || args[0] instanceof URL) {
-            args[0] = transformed;
+            args[0] = rewritten;
           } else {
-            try { args[0] = new Request(transformed, args[0]); } catch (_) {}
+            try { args[0] = new Request(rewritten, args[0]); } catch (_) {}
           }
-          url = transformed;
+          url = rewritten;
         }
         const kind = adXmlKind(url);
         if (kind) {
@@ -2805,6 +2845,11 @@
   const nativeScriptSrcSet = scriptSrcDescriptor?.set;
   const nativeScriptSrcGet = scriptSrcDescriptor?.get;
 
+  function cleanedScriptSubresourceUrl(value) {
+    const cleaned = sanitizedSubresourceUrl(value, "script");
+    return cleaned && cleaned !== absolutePageUrl(value) ? cleaned : "";
+  }
+
   function scriptRewriteStateFor(node, value) {
     const url = absolutePageUrl(value);
     if (!/^https?:/.test(url)) return null;
@@ -2884,7 +2929,13 @@
       let current = "";
       try { current = nativeScriptSrcGet?.call(node) || node.getAttribute("src") || ""; } catch (_) {}
       state = scriptRewriteStateFor(node, current);
-      if (!state) return;
+      if (!state) {
+        const cleaned = cleanedScriptSubresourceUrl(current);
+        if (cleaned) {
+          try { nativeScriptSrcSet.call(node, cleaned); } catch (_) {}
+        }
+        return;
+      }
       scriptRewriteStates.set(node, state);
     }
     if (state.started || state.finished) return;
@@ -2917,7 +2968,7 @@
         } else {
           scriptRewriteStates.delete(this);
         }
-        nativeScriptSrcSet.call(this, value);
+        nativeScriptSrcSet.call(this, state ? value : cleanedScriptSubresourceUrl(value) || value);
       },
     });
 
@@ -2957,6 +3008,8 @@
             }
           } else {
             scriptRewriteStates.delete(this);
+            const cleaned = cleanedScriptSubresourceUrl(value);
+            if (cleaned) return nativeSetAttribute.call(this, name, cleaned);
           }
         }
         return nativeSetAttribute.apply(this, arguments);
@@ -3672,8 +3725,8 @@
       shadowXhrResponseUrl(this, url);
       return result;
     }
-    const transformed = transformedRequestUrl(url, location.href, "fetch");
-    if (transformed) url = transformed;
+    const rewritten = sanitizedSubresourceUrl(url, "fetch");
+    if (rewritten && rewritten !== absolutePageUrl(url)) url = rewritten;
     const kind = adXmlKind(url);
     if (kind) {
       const replacement = substituteUrl(kind, vastVersion(url));
@@ -3907,6 +3960,11 @@
             args[0] = replacement;
           }
         }
+        const rewrittenWorkerUrl = sanitizedSubresourceUrl(args[0], "script");
+        if (rewrittenWorkerUrl && rewrittenWorkerUrl !== absolutePageUrl(args[0])) {
+          args = [...args];
+          args[0] = rewrittenWorkerUrl;
+        }
         return Reflect.construct(target, args);
       },
     });
@@ -3926,6 +3984,11 @@
     window.EventSource = new Proxy(NativeEventSource, {
       construct(target, args) {
         if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "GET", "eventsource").length || networkBlockRules(args[0], "GET", "eventsource").length) throw permissionError();
+        const rewritten = sanitizedSubresourceUrl(args[0], "eventsource");
+        if (rewritten && rewritten !== absolutePageUrl(args[0])) {
+          args = [...args];
+          args[0] = rewritten;
+        }
         return Reflect.construct(target, args);
       },
     });
@@ -5415,6 +5478,11 @@
     navigator.sendBeacon = new Proxy(nativeSendBeacon, {
       apply(target, thisArg, args) {
         if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "POST", "ping").length || networkBlockRules(args[0], "POST", "ping").length) return true;
+        const rewritten = sanitizedSubresourceUrl(args[0], "ping");
+        if (rewritten && rewritten !== absolutePageUrl(args[0])) {
+          args = [...args];
+          args[0] = rewritten;
+        }
         return Reflect.apply(target, thisArg, args);
       },
     });

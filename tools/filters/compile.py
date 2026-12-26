@@ -1603,13 +1603,14 @@ def compile_advanced_surrogates(cache: Path, list_order: list[str] | None = None
 
 
 def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = None) -> dict:
-    """Compile the document-visible subset of uBO `$removeparam` rules.
+    """Compile the simple subset of uBO `$removeparam` rules.
 
-    Safari cannot rewrite a request before it is sent. The Advanced extension can
-    still remove tracking parameters at document_start before page scripts read
-    the URL, and can clean links before the user activates them. Only simple
-    global/host-scoped parameter names are exported; regex-valued and resource-
-    specific cases remain unsupported rather than risking broken URLs.
+    Safari cannot rewrite every request before it is sent. The Advanced extension
+    removes tracking parameters at document_start, before link/form/window
+    navigation, and in MAIN-world fetch/XHR/beacon/worker/script/image/media/
+    frame request paths it controls. Only simple global/host-scoped parameter
+    names are exported; regex-valued and resource-specific cases remain
+    unsupported rather than risking broken URLs.
     """
     global_params: set[str] = set()
     site_params: dict[str, set[str]] = defaultdict(set)
