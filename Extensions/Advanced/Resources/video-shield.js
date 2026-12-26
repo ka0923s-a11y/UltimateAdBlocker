@@ -1821,6 +1821,7 @@
   }
 
   function blockedReplacementUrl(value, kind, fallback) {
+    if (!value) return "";
     const rules = networkBlockRules(value, "GET", kind);
     if (!rules.length) return "";
     const resource = preferredRedirectEntry(rules)?.replacement || "";
