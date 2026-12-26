@@ -604,20 +604,47 @@
     try { location.replace(initialSkippedUrl); } catch (_) {}
   }
   stripLocationTrackingParams();
+  function blockedDocumentNavigationUrl(value, method) {
+    if (!value) return false;
+    const kind = window === window.top ? "document" : "subdocument";
+    const upperMethod = String(method || "GET").toUpperCase();
+    return permissionNetworkDenied(value)
+      || methodBlockRules(value, upperMethod, kind).length > 0
+      || networkBlockRules(value, upperMethod, kind).length > 0;
+  }
+
   for (const type of ["click", "auxclick"]) {
     document.addEventListener(type, (event) => {
       if (event.defaultPrevented || (type === "click" && event.button !== 0)) return;
-      const link = event.target?.closest?.("a[href]");
+      const link = event.target?.closest?.("a[href],area[href]");
       if (!link) return;
-      const cleaned = sanitizedNavigationUrl(link.getAttribute("href"), location.href);
+      const href = link.getAttribute("href") || "";
+      const cleaned = sanitizedNavigationUrl(href, location.href);
+      const effective = cleaned || href;
+      if (blockedDocumentNavigationUrl(effective, "GET")) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (cleaned && cleaned !== link.href) link.href = cleaned;
     }, true);
   }
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.action) return;
-    const cleaned = sanitizedNavigationUrl(form.getAttribute("action") || form.action, location.href);
-    if (cleaned && cleaned !== form.action) form.action = cleaned;
+    const submitter = event.submitter;
+    const action = submitter?.getAttribute?.("formaction") || form.getAttribute("action") || form.action;
+    const method = submitter?.getAttribute?.("formmethod") || form.getAttribute("method") || "GET";
+    const cleaned = sanitizedNavigationUrl(action, location.href);
+    if (blockedDocumentNavigationUrl(cleaned || action, method)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!cleaned) return;
+    if (submitter?.getAttribute?.("formaction")) {
+      if (cleaned !== submitter.formAction) submitter.formAction = cleaned;
+    } else if (cleaned !== form.action) form.action = cleaned;
   }, true);
 
   const nativeWindowOpen = window.open;
@@ -2092,6 +2119,40 @@
     }
   }
 
+  const emptyTrackUrl = "data:text/vtt,";
+
+  function prepareTrackNetworkBlock(node) {
+    if (!(node instanceof HTMLTrackElement)) return;
+    try {
+      const src = node.getAttribute("src") || "";
+      const replacement = src ? blockedReplacementUrl(src, "media", emptyTrackUrl) : "";
+      if (replacement) node.setAttribute("src", replacement);
+    } catch (_) {}
+  }
+
+  const trackSrcDescriptor = Object.getOwnPropertyDescriptor(HTMLTrackElement.prototype, "src");
+  if (trackSrcDescriptor?.set && trackSrcDescriptor.configurable !== false) {
+    Object.defineProperty(HTMLTrackElement.prototype, "src", {
+      configurable: true,
+      enumerable: trackSrcDescriptor.enumerable,
+      get() { return trackSrcDescriptor.get.call(this); },
+      set(value) {
+        const replacement = blockedReplacementUrl(value, "media", emptyTrackUrl);
+        trackSrcDescriptor.set.call(this, replacement || value);
+      },
+    });
+  }
+  const nativeTrackSetAttribute = HTMLTrackElement.prototype.setAttribute;
+  if (typeof nativeTrackSetAttribute === "function") {
+    HTMLTrackElement.prototype.setAttribute = function ultimateBlockerTrackSetAttribute(name, value) {
+      if (String(name).toLowerCase() === "src") {
+        const replacement = blockedReplacementUrl(value, "media", emptyTrackUrl);
+        if (replacement) return nativeTrackSetAttribute.call(this, "src", replacement);
+      }
+      return nativeTrackSetAttribute.apply(this, arguments);
+    };
+  }
+
   function blockedStyleUrl(value) {
     return Boolean(value) && networkBlockRules(value, "GET", "style").length > 0;
   }
@@ -2926,6 +2987,53 @@
     }
   }
 
+  function metaRefreshTarget(node) {
+    if (!(node instanceof HTMLMetaElement) || String(node.getAttribute("http-equiv") || "").toLowerCase() !== "refresh") return "";
+    const content = String(node.getAttribute("content") || "");
+    const match = /(?:^|;)\s*url\s*=\s*(?:"([^"]*)"|'([^']*)'|([^;]*))\s*;?\s*$/i.exec(content);
+    return match ? String(match[1] || match[2] || match[3] || "").trim() : "";
+  }
+
+  function prepareMetaRefreshBlock(node) {
+    const target = metaRefreshTarget(node);
+    if (!target) return;
+    try {
+      const cleaned = sanitizedNavigationUrl(target, location.href);
+      if (blockedDocumentNavigationUrl(cleaned || target, "GET")) {
+        node.removeAttribute("content");
+        return;
+      }
+      if (cleaned && cleaned !== target) {
+        const content = String(node.getAttribute("content") || "");
+        const updated = content.replace(target, cleaned);
+        if (updated !== content) node.setAttribute("content", updated);
+      }
+    } catch (_) {}
+  }
+
+  const nativeMetaSetAttribute = HTMLMetaElement.prototype.setAttribute;
+  if (typeof nativeMetaSetAttribute === "function") {
+    HTMLMetaElement.prototype.setAttribute = function ultimateBlockerMetaSetAttribute(name, value) {
+      const result = nativeMetaSetAttribute.apply(this, arguments);
+      const lower = String(name).toLowerCase();
+      if (lower === "content" || lower === "http-equiv") prepareMetaRefreshBlock(this);
+      return result;
+    };
+  }
+  for (const property of ["content", "httpEquiv"]) {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLMetaElement.prototype, property);
+    if (!descriptor?.set || descriptor.configurable === false) continue;
+    Object.defineProperty(HTMLMetaElement.prototype, property, {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        descriptor.set.call(this, value);
+        prepareMetaRefreshBlock(this);
+      },
+    });
+  }
+
   function scanScripts(root) {
     if (!root) return;
     if (root instanceof HTMLScriptElement) prepareScriptRewrite(root);
@@ -2933,12 +3041,14 @@
     if (isImageInput(root)) prepareInputImageNetworkBlock(root);
     if (isSvgImageElement(root)) prepareSvgImageNetworkBlock(root);
     if (root instanceof HTMLMediaElement || root instanceof HTMLSourceElement) prepareMediaNetworkBlock(root);
+    if (root instanceof HTMLTrackElement) prepareTrackNetworkBlock(root);
     if (isFrameElement(root)) prepareIframeNetworkBlock(root);
     if (root instanceof HTMLLinkElement) prepareStyleNetworkBlock(root);
     if (root instanceof HTMLObjectElement || root instanceof HTMLEmbedElement) prepareObjectNetworkBlock(root);
     if (isPingElement(root)) preparePingNetworkBlock(root);
+    if (root instanceof HTMLMetaElement) prepareMetaRefreshBlock(root);
     if (root.shadowRoot) scanScripts(root.shadowRoot);
-    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],input[type=image][src],image,iframe[src],frame[src],link[href],link[imagesrcset],object[data],embed[src],video[src],audio[src],source[src],source[srcset],a[ping],area[ping]") || []) {
+    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],input[type=image][src],image,iframe[src],frame[src],link[href],link[imagesrcset],object[data],embed[src],video[src],audio[src],track[src],source[src],source[srcset],a[ping],area[ping],meta[http-equiv]") || []) {
       if (node instanceof HTMLScriptElement) prepareScriptRewrite(node);
       else if (node instanceof HTMLImageElement) prepareImageNetworkBlock(node);
       else if (isImageInput(node)) prepareInputImageNetworkBlock(node);
@@ -2947,6 +3057,8 @@
       else if (node instanceof HTMLLinkElement) prepareStyleNetworkBlock(node);
       else if (node instanceof HTMLObjectElement || node instanceof HTMLEmbedElement) prepareObjectNetworkBlock(node);
       else if (isPingElement(node)) preparePingNetworkBlock(node);
+      else if (node instanceof HTMLTrackElement) prepareTrackNetworkBlock(node);
+      else if (node instanceof HTMLMetaElement) prepareMetaRefreshBlock(node);
       else prepareMediaNetworkBlock(node);
       if (node.shadowRoot) scanScripts(node.shadowRoot);
     }
@@ -2968,10 +3080,11 @@
           if (record.type === "attributes" && isPingElement(record.target)) preparePingNetworkBlock(record.target);
           if (record.type === "attributes" && isSvgImageElement(record.target)) prepareSvgImageNetworkBlock(record.target);
           if (record.type === "attributes" && isImageInput(record.target)) prepareInputImageNetworkBlock(record.target);
+          if (record.type === "attributes" && record.target instanceof HTMLMetaElement) prepareMetaRefreshBlock(record.target);
           for (const node of record.addedNodes || []) scanScripts(node);
         }
       });
-      scriptObserver.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "as", "href", "imagesrcset", "ping"] });
+      scriptObserver.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "as", "href", "imagesrcset", "ping", "content", "http-equiv"] });
       // Keep a strong reference for the lifetime of the frame; some engines may
       // otherwise collect an observer that is only referenced by its target.
       resourceInsertionObservers.add(scriptObserver);
@@ -3260,6 +3373,8 @@
     } else if (isSvgImageElement(node)) {
       attribute = node.getAttribute("href") ? "href" : "xlink:href";
       kind = "image"; replacement = transparentPixelUrl;
+    } else if (node instanceof HTMLTrackElement) {
+      attribute = "src"; kind = "media"; replacement = emptyTrackUrl;
     } else if (node instanceof HTMLLinkElement) {
       attribute = "href"; kind = "style"; replacement = emptyStylesheetUrl;
     } else if (isFrameElement(node)) {
