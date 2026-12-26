@@ -2697,13 +2697,25 @@
     // Keep watching after DOMContentLoaded as well. Scripts inserted through
     // innerHTML do not execute, but image/media nodes inserted that way do load;
     // stopping the observer left a permanent post-load bypass on minor players.
+    const resourceInsertionObservers = new Set();
     const observeResourceInsertions = (root) => {
       const scriptObserver = new MutationObserver((records) => {
         for (const record of records) for (const node of record.addedNodes || []) scanScripts(node);
       });
       scriptObserver.observe(root, { childList: true, subtree: true });
+      // Keep a strong reference for the lifetime of the frame; some engines may
+      // otherwise collect an observer that is only referenced by its target.
+      resourceInsertionObservers.add(scriptObserver);
     };
     observeResourceInsertions(document);
+    const observeExistingShadowRoots = (root) => {
+      for (const element of root.querySelectorAll?.("*") || []) {
+        if (!element.shadowRoot) continue;
+        observeResourceInsertions(element.shadowRoot);
+        observeExistingShadowRoots(element.shadowRoot);
+      }
+    };
+    observeExistingShadowRoots(document);
     const nativeAttachShadow = Element.prototype.attachShadow;
     if (typeof nativeAttachShadow === "function") {
       Element.prototype.attachShadow = function ultimateBlockerAttachShadow(init) {
@@ -3072,8 +3084,8 @@
       enumerable: mediaSrcDescriptor.enumerable,
       get() { return mediaSrcDescriptor.get.call(this); },
       set(value) {
-        if (blockedMediaUrl(value)) value = noopMediaReplacementUrl(value);
-        mediaSrcDescriptor.set.call(this, value);
+        const replacement = blockedReplacementUrl(value, "media", () => noopMediaReplacementUrl(value));
+        mediaSrcDescriptor.set.call(this, replacement || value);
         scheduleNativeMediaScan(this);
       },
     });
@@ -3086,8 +3098,8 @@
       enumerable: sourceSrcDescriptor.enumerable,
       get() { return sourceSrcDescriptor.get.call(this); },
       set(value) {
-        if (blockedMediaUrl(value)) value = noopMediaReplacementUrl(value);
-        sourceSrcDescriptor.set.call(this, value);
+        const replacement = blockedReplacementUrl(value, "media", () => noopMediaReplacementUrl(value));
+        sourceSrcDescriptor.set.call(this, replacement || value);
         scheduleNativeMediaScan(this);
       },
     });
@@ -3096,8 +3108,14 @@
   const nativeMediaSetAttribute = HTMLMediaElement.prototype.setAttribute;
   HTMLMediaElement.prototype.setAttribute = function ultimateBlockerMediaSetAttribute(name, value) {
     const lower = String(name).toLowerCase();
-    if (lower === "src" && blockedMediaUrl(value)) value = noopMediaReplacementUrl(value);
-    if (lower === "poster" && this instanceof HTMLVideoElement && blockedImageUrl(value)) value = transparentPixelUrl;
+    if (lower === "src") {
+      const replacement = blockedReplacementUrl(value, "media", () => noopMediaReplacementUrl(value));
+      if (replacement) value = replacement;
+    }
+    if (lower === "poster" && this instanceof HTMLVideoElement) {
+      const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl);
+      if (replacement) value = replacement;
+    }
     const result = nativeMediaSetAttribute.call(this, name, value);
     if (lower === "src") scheduleNativeMediaScan(this);
     return result;
@@ -3105,7 +3123,10 @@
   const nativeSourceSetAttribute = HTMLSourceElement.prototype.setAttribute;
   HTMLSourceElement.prototype.setAttribute = function ultimateBlockerSourceSetAttribute(name, value) {
     const lower = String(name).toLowerCase();
-    if (lower === "src" && blockedMediaUrl(value)) value = noopMediaReplacementUrl(value);
+    if (lower === "src") {
+      const replacement = blockedReplacementUrl(value, "media", () => noopMediaReplacementUrl(value));
+      if (replacement) value = replacement;
+    }
     if (lower === "srcset") {
       const filtered = filteredImageSrcset(value);
       if (filtered !== null) return nativeSourceSetAttribute.call(this, "srcset", filtered);
