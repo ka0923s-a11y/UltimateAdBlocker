@@ -565,6 +565,21 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertIn("#player:has-text(Ad) { remove: true; }", css)
         self.assertIn("#modal form:upward(#modal) { display: none!important; }", css)
 
+    def test_style_injection_remove_actions_and_procedural_regular_injections(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "video.example#$?#style[id=anti-adblock] { remove: true; }\n"
+                "video.example#$#.player:has-text(Ad) { visibility: hidden !important; }\n"
+                "video.example#$?#body { overflow: auto !important; }"
+            )
+            out = c.compile_advanced_procedural(Path(tmp))
+        css = [rule["css"] for rule in out[0]["rules"]]
+        self.assertIn("style[id=anti-adblock] { remove: true; }", css)
+        self.assertIn(".player:has-text(Ad) { visibility: hidden !important; }", css)
+        self.assertNotIn("body { overflow: auto !important; }", css)
+
     def test_removeparam_compilation_exports_simple_document_rules(self):
         import tempfile
         from pathlib import Path

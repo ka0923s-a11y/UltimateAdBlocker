@@ -1,6 +1,6 @@
 {
   "advanced": {
-    "bytes": 6656421,
+    "bytes": 6693800,
     "cspRules": 120,
     "cssRules": 6169,
     "headerBlockRules": 53,
@@ -9,10 +9,10 @@
     "navigationBlockRules": 242,
     "networkBlockRules": 1674,
     "permissionRules": 9,
-    "proceduralRules": 7595,
+    "proceduralRules": 7917,
     "removeparamRules": 183,
     "replaceRules": 78,
-    "rules": 42218,
+    "rules": 42540,
     "scriptletRules": 25395,
     "uritransformRules": 23,
     "urlskipRules": 234
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-26T12:01:22+00:00",
+  "generatedAt": "2026-12-26T13:03:43+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "a125f78871a277d06cbd9c3d0451ac8dd5e1540e32dcb49f5c1683eb74054e77"
+  "rulesVersion": "fdf5c191edfb9a12cdab6971eca0bfc919a00a127a652f00901bcb2fee2cd630"
 }

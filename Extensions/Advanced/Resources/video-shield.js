@@ -4043,6 +4043,31 @@
     });
   }
 
+  // Service workers are another script loading path outside fetch/XHR. They are
+  // sometimes used for tracker persistence or anti-adblock heartbeat logic. The
+  // platform does not allow a useful same-origin dummy registration, so a rule
+  // hit rejects registration while ordinary workers receive URL cleaning.
+  const serviceWorkerContainer = navigator.serviceWorker;
+  if (serviceWorkerContainer && typeof serviceWorkerContainer.register === "function") {
+    const nativeRegister = serviceWorkerContainer.register;
+    try {
+      serviceWorkerContainer.register = new Proxy(nativeRegister, {
+        apply(target, thisArg, args) {
+          const value = args[0];
+          if (permissionNetworkDenied(value) || methodBlockRules(value, "GET", "script").length || networkBlockRules(value, "GET", "script").length) {
+            return Promise.reject(permissionError());
+          }
+          const rewritten = sanitizedSubresourceUrl(value, "script");
+          if (rewritten && rewritten !== absolutePageUrl(value)) {
+            args = [...args];
+            args[0] = rewritten;
+          }
+          return Reflect.apply(target, thisArg, args);
+        },
+      });
+    } catch (_) {}
+  }
+
   const NativeWebSocket = window.WebSocket;
   if (typeof NativeWebSocket === "function") {
     window.WebSocket = new Proxy(NativeWebSocket, {
@@ -5729,7 +5754,7 @@
     const className = typeof element.className === "string" ? element.className : "";
     const identity = `${element.id || ""} ${className}`.toLowerCase();
     if (!identity.trim()) return false;
-    return /(?:^|[\s_-])(?:ad|ads|adsbox|adbox|adsbygoogle|ad-banner|ad-container|ad-wrapper|ad-slot|ad-unit|ad-placeholder|adslot|adunit|adcontainer|adwrapper|adplaceholder|adbanner|adspace|adframe|adsense|doubleclick|bannerad|banner-ad|adspot|ad-spot|advertisement|advertising|advert|sponsored|sponsor|sponsoredcontent|text-ad|textad)(?:$|[\s_-])/i.test(identity);
+    return /(?:^|[\s_-])(?:ad|ads|adsbox|adbox|adsbygoogle|ad-banner|ad-container|ad-wrapper|ad-slot|ad-unit|ad-placeholder|adslot|adunit|adcontainer|adwrapper|adplaceholder|adbanner|adspace|adframe|adsense|doubleclick|bannerad|banner-ad|adspot|ad-spot|[0-9]{2,4}x[0-9]{2,4}|advertisement|advertising|advert|sponsored|sponsor|sponsoredcontent|text-ad|textad)(?:$|[\s_-])/i.test(identity);
   }
 
   function visibleBaitRect(rect) {

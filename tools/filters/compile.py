@@ -3050,6 +3050,7 @@ EXTENDED_CSS_UNSUPPORTED = re.compile(
     r":(min-text-length|others|if\b|if-not|shadow)\b", re.I
 )
 ACTION_PSEUDO_END = re.compile(r":(?:remove|remove-attr|remove-class)\([^()]*\)\s*$", re.I)
+ACTION_STYLE_DECLARATION = re.compile(r"(?:^|;)\s*remove\s*:\s*true\s*(?:;|$)", re.I)
 
 
 def trailing_pseudo_argument(selector: str, name: str) -> tuple[str, str] | None:
@@ -3210,7 +3211,7 @@ def compile_advanced_procedural(cache: Path, list_order: list[str] | None = None
     ordered = [cache / name for name in (list_order or [])]
     ordered += sorted(path for path in cache.glob("*.txt") if path not in ordered)
     paths = ordered + [ROOT / "filters/ultimateblocker.txt"]
-    markers = ("#@$?#", "#$?#", "#@?#", "#?#", "#@#", "##")
+    markers = ("#@$?#", "#$?#", "#@$#", "#$#", "#@?#", "#?#", "#@#", "##")
     for path in paths:
         if not path.exists():
             continue
@@ -3225,7 +3226,7 @@ def compile_advanced_procedural(cache: Path, list_order: list[str] | None = None
             selector = selector.strip()
             if not selector or selector.startswith("+js"):
                 continue
-            explicit_style = marker in ("#@$?#", "#$?#")
+            explicit_style = marker in ("#@$?#", "#$?#", "#@$#", "#$#")
             is_html_filter = selector.startswith("^")
             if not is_html_filter and not explicit_style and not PROCEDURAL.search(selector):
                 continue
@@ -3243,7 +3244,16 @@ def compile_advanced_procedural(cache: Path, list_order: list[str] | None = None
                     continue
                 base, declarations = parts
                 base = normalize_matches_attr(base.strip().replace(":-abp-has(", ":has("))
-                if not PROCEDURAL.search(base) or EXTENDED_CSS_UNSUPPORTED.search(base):
+                if EXTENDED_CSS_UNSUPPORTED.search(base):
+                    continue
+                has_procedural_selector = bool(PROCEDURAL.search(base))
+                has_remove_action = bool(ACTION_STYLE_DECLARATION.search(declarations))
+                if not has_procedural_selector and not has_remove_action:
+                    # Ordinary style injections are already compiled into the
+                    # privileged CSS payload; duplicating them in ExtendedCss only
+                    # costs memory and mutation-observer time.
+                    continue
+                if re.search(r"(?:^|;)\s*(?:debug|protect)\s*:", declarations, re.I):
                     continue
                 css_rule = f"{base} {{ {declarations} }}"
             else:
@@ -3347,6 +3357,22 @@ EARLY_SCRIPTLET_NAMES = {
     "trusted-set-local-storage-item",
     "set-session-storage-item",
     "trusted-set-session-storage-item",
+    "trusted-set-constant",
+    "ubo-nofab",
+    "alert-buster",
+    "prevent-clipboard-write",
+    "close-window",
+    "ubo-window-close-if",
+    "prevent-popads-net",
+    "ubo-popads-dummy",
+    "ubo-popads.net",
+    "ubo-window.open-defuser",
+    "fingerprint2.js",
+    "fingerprintjs3",
+    "ubo-fingerprint2.js",
+    "google-analytics",
+    "google-analytics_analytics.js",
+    "hd-main.js",
     "ubo-set-local-storage-item",
     # Network-surrogate APIs are also timing-critical: pages often probe
     # adsbygoogle/GPT/IMA immediately after their blocked scripts would have run.
