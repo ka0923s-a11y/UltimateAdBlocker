@@ -60,7 +60,7 @@ class NetworkRules(unittest.TestCase):
 
     def test_navigation_block_is_not_subsumed_by_host_rule(self):
         rules = c.Rules()
-        c.parse_list("||example.com^\n||example.com^$popup", rules, True, False)
+        c.parse_list("||example.com^\n||example.com^$document", rules, True, False)
         c.prune_subsumed_host_rules(rules)
         self.assertEqual(len(rules.block), 2)
         self.assertEqual(rules.skipped["subsumed-by-host-rule"], 0)
@@ -107,10 +107,27 @@ class NetworkRules(unittest.TestCase):
         self.assertEqual(t["resource-type"], ["document"])
         self.assertEqual(t["load-context"], ["child-frame"])
 
-    def test_popunder_uses_popup_navigation_approximation(self):
+    def test_popunder_uses_webkit_popup_resource_type(self):
         rule = self.one("||popunder.example^$popunder")["trigger"]
-        self.assertEqual(rule["resource-type"], ["document"])
+        self.assertEqual(rule["resource-type"], ["popup"])
         self.assertEqual(rule["load-context"], ["top-frame"])
+
+
+    def test_document_popup_combination_stays_top_frame_only(self):
+        rule = self.one("||popupdoc.example^$document,popup")["trigger"]
+        self.assertEqual(rule["resource-type"], ["document", "popup"])
+        self.assertEqual(rule["load-context"], ["top-frame"])
+
+    def test_popup_combined_with_script_preserves_both_types(self):
+        rule = self.one("||ads.example/popup.js$script,popup")["trigger"]
+        self.assertEqual(rule["resource-type"], ["popup", "script"])
+        self.assertNotIn("load-context", rule)
+
+    def test_negated_document_and_popup_are_type_complements(self):
+        rule = self.one("||anti.example^$~doc,~popup")["trigger"]
+        self.assertNotIn("document", rule["resource-type"])
+        self.assertNotIn("popup", rule["resource-type"])
+        self.assertIn("script", rule["resource-type"])
 
     def test_options_are_not_confused_by_regex_dollar(self):
         line = r"*$script,domain=/^vivicomi\d+\.info$/"
@@ -370,7 +387,7 @@ class HideExceptions(unittest.TestCase):
 
     def test_navigation_safety_does_not_swallow_cosmetic_rules(self):
         rules = c.Rules()
-        c.parse_list("||ads.example^\n||popup.example^$popup\n##.ad", rules, True, True)
+        c.parse_list("||ads.example^\n||popup.example^$document\n##.ad", rules, True, True)
         out = c.emit(rules, allow_navigation=True)
         types = [r["action"]["type"] for r in out]
         self.assertEqual(types, ["block", "ignore-previous-rules", "block", "css-display-none"])
@@ -946,7 +963,8 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(out["entries"][0]["party"], "third")
         self.assertTrue(out["entries"][0]["matchCase"])
         self.assertEqual(out["entries"][1]["types"], ["document"])
-        self.assertNotIn("document", out["entries"][2]["types"])
+        self.assertIn("document", out["entries"][2]["types"])
+        self.assertIn("popup", out["entries"][2]["types"])
         self.assertIn("subdocument", out["entries"][2]["types"])
         self.assertIn("fetch", out["entries"][2]["types"])
         self.assertIn("image", out["entries"][2]["types"])
@@ -994,7 +1012,7 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(conditional["redirectPriority"], -1)
         self.assertEqual(direct["redirectPriority"], 10)
 
-    def test_network_block_popup_uses_document_navigation_approximation(self):
+    def test_network_block_popup_uses_popup_navigation_type(self):
         import tempfile
         from pathlib import Path
         with tempfile.TemporaryDirectory() as tmp:
@@ -1004,8 +1022,24 @@ class AdvancedScriptlets(unittest.TestCase):
             )
             out = c.compile_advanced_network_blocks(Path(tmp))
         self.assertEqual(len(out["entries"]), 2)
-        self.assertEqual(out["entries"][0]["types"], ["document"])
-        self.assertEqual(out["entries"][1]["types"], ["document"])
+        self.assertEqual(out["entries"][0]["types"], ["popup"])
+        self.assertEqual(out["entries"][1]["types"], ["popup"])
+
+    def test_simple_popup_rules_are_exported_for_decoyed_window_open_blocking(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "||popads.example^$popup,domain=video.example\n"
+                "@@||popads.example^$popup,domain=allowed.example\n"
+                "||video.example/openad.js$script,popup\n"
+            )
+            out = c.compile_advanced_network_blocks(Path(tmp))
+        self.assertEqual(len(out["entries"]), 2)
+        self.assertEqual(out["entries"][0]["types"], ["popup"])
+        self.assertEqual(out["entries"][1]["types"], ["popup", "script"])
+        self.assertEqual(len(out["exceptions"]), 1)
+        self.assertEqual(out["exceptions"][0]["types"], ["popup"])
 
     def test_simple_noop_media_redirect_is_exported_for_neutral_media_recovery(self):
         import tempfile
@@ -1100,9 +1134,18 @@ class Navigation(unittest.TestCase):
         self.assertEqual(out[-1]["trigger"]["url-filter"], r"^[^:]+://+([^:/]+\.)*ads\.com/ok")
         self.assertEqual(len(out), 3)
 
+
+    def test_document_popup_navigation_block_survives_navigation_safety(self):
+        rules = c.Rules()
+        c.parse_list("||popupdoc.example^$document,popup\n@@||popupdoc.example/ok", rules, True, False)
+        out = c.emit(rules, allow_navigation=True)
+        nav = out.index(c.ALLOW_NAVIGATION)
+        block = next(i for i, r in enumerate(out) if "popupdoc\.example" in r["trigger"]["url-filter"] and r["action"]["type"] == "block")
+        self.assertGreater(block, nav)
+
     def test_explicit_navigation_blocks_survive_navigation_safety(self):
         rules = c.Rules()
-        c.parse_list("||ads.example^\n||popup.example^$popup\n@@||popup.example/ok", rules, True, False)
+        c.parse_list("||ads.example^\n||popup.example^$document\n@@||popup.example/ok", rules, True, False)
         out = c.emit(rules, allow_navigation=True)
         nav = out.index(c.ALLOW_NAVIGATION)
         popup = next(i for i, r in enumerate(out) if "popup\.example" in r["trigger"]["url-filter"] and r["action"]["type"] == "block")

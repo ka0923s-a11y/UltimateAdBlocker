@@ -1,9 +1,9 @@
 [Adblock Plus 1.1]
-! Version: 202612262153
+! Version: 202612262239
 ! Title: EasyPrivacy
-! Last modified: 26 Dec 2026 21:53 UTC
+! Last modified: 26 Dec 2026 22:39 UTC
 ! Expires: 4 days (update frequency)
-! Commit: e4dd3d27a2355ddecad45dc592615cde2f2a40ee
+! Commit: 0357dcb2ebdb6004b2047efcdaae1877ce62c295
 ! *** easylist:template_header.txt ***
 ! 
 ! Please report any unblocked adverts or problems

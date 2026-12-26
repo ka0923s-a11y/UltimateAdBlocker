@@ -433,13 +433,18 @@ def parse_options(text: str) -> dict:
         elif name.startswith(("redirect=", "redirect-rule=", "rewrite=")) or o.startswith(("redirect=", "redirect-rule=", "rewrite=")):
             opts["redirect"] = normalize_redirect_resource(raw.split("=", 1)[1])
             opts["redirect_option"] = name.split("=", 1)[0]
-        elif o in ("document", "doc"):
-            opts["document"] = True
-        elif o in ("popup", "popunder"):
-            # Safari cannot distinguish popup from popunder windows. Both are
-            # intentional secondary top-level navigations, so use the same
-            # conservative document-navigation approximation for either modifier.
-            opts["popup"] = True
+        elif name in ("document", "doc"):
+            if neg:
+                opts["not_types"].add("document")
+            else:
+                opts["document"] = True
+        elif name in ("popup", "popunder"):
+            # WebKit exposes a distinct popup resource type for window.open.
+            # Popup and popunder share that closest available approximation.
+            if neg:
+                opts["not_types"].add("popup")
+            else:
+                opts["popup"] = True
         elif o in ("generichide", "ghide"):
             opts["hide_off"] = opts["hide_off"] or "generic"
         elif o in ("elemhide", "ehide"):
@@ -701,11 +706,21 @@ def network_rule(line: str) -> tuple[bool, dict]:
     if opts["case"]:
         trigger["url-filter-is-case-sensitive"] = True
     if opts["document"] or opts["popup"]:
-        # Blocking $document/$popup is intentional navigation blocking. Safari cannot
-        # distinguish a real popup from an ordinary new top-level document, matching
-        # the SafariConverterLib conversion.
-        trigger["resource-type"] = ["document"]
-        trigger["load-context"] = ["top-frame"]
+        # WebKit has a distinct `popup` resource type evaluated in the opener
+        # before window.open creates the browsing context. Using it avoids the
+        # old SafariConverterLib approximation that treated every popup rule as
+        # a same-tab document block and broke legitimate video/navigations.
+        types = set(opts["types"])
+        if opts["not_types"] and not types:
+            types = set(ALL_TYPES) - opts["not_types"]
+        if opts["document"]:
+            types.add("document")
+        if opts["popup"]:
+            types.add("popup")
+        if types:
+            trigger["resource-type"] = sorted(types)
+        if types and types <= {"document", "popup"}:
+            trigger["load-context"] = ["top-frame"]
     else:
         types = opts["types"] or (set(ALL_TYPES) - opts["not_types"] if opts["not_types"] else set())
         if types:
@@ -1074,7 +1089,8 @@ def split_important(items: list) -> tuple[list, list]:
 
 def is_navigation_block(rule: dict) -> bool:
     trigger = rule["trigger"]
-    return (rule["action"]["type"] == "block" and trigger.get("resource-type") == ["document"]
+    types = set(trigger.get("resource-type") or [])
+    return (rule["action"]["type"] == "block" and bool(types) and types <= {"document", "popup"}
             and trigger.get("load-context") == ["top-frame"])
 
 
@@ -2504,7 +2520,7 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
         all_positive = "all" in positive_types
         all_negative = "all" in negative_types
         if not positive_types:
-            kinds = {"script", "fetch", "ping", "websocket", "subdocument", "eventsource", "image", "media", "style", "object"}
+            kinds = {"script", "fetch", "ping", "websocket", "document", "popup", "subdocument", "eventsource", "image", "media", "style", "object"}
         else:
             kinds = set()
             if all_positive or "script" in positive_types:
@@ -2515,8 +2531,10 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
                 kinds.add("ping")
             if all_positive or "websocket" in positive_types:
                 kinds.add("websocket")
-            if all_positive or {"doc", "document", "popup", "popunder"} & positive_types:
+            if all_positive or {"doc", "document"} & positive_types:
                 kinds.add("document")
+            if all_positive or {"popup", "popunder"} & positive_types:
+                kinds.add("popup")
             if all_positive or {"frame", "subdocument"} & positive_types:
                 kinds.add("subdocument")
             if all_positive or "other" in positive_types:
@@ -2539,8 +2557,10 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             kinds.discard("ping")
         if "websocket" in negative_types:
             kinds.discard("websocket")
-        if {"doc", "document", "popup", "popunder"} & negative_types:
+        if {"doc", "document"} & negative_types:
             kinds.discard("document")
+        if {"popup", "popunder"} & negative_types:
+            kinds.discard("popup")
         if {"frame", "subdocument"} & negative_types:
             kinds.discard("subdocument")
         if "other" in negative_types:
@@ -2562,6 +2582,7 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     # simple exception (there are tens of thousands); only exceptions that can
     # directly interact with an exported simple redirect are needed here.
     positive_simple_redirect_patterns: set[str] = set()
+    positive_simple_popup_patterns: set[str] = set()
     for path in paths:
         if not path.exists():
             continue
@@ -2572,7 +2593,10 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             pattern, opts_text = split_raw_options(line)
             if len(pattern) > 2 and pattern.startswith("/") and pattern.endswith("/"):
                 continue
-            for part in [part.strip() for part in split_modifier_options(opts_text) if part.strip()]:
+            parts = [part.strip() for part in split_modifier_options(opts_text) if part.strip()]
+            if any(part.lower() in {"popup", "popunder"} for part in parts if "=" not in part) and pattern.strip() not in ("", "*"):
+                positive_simple_popup_patterns.add(pattern.strip())
+            for part in parts:
                 bare_key = part.split("=", 1)[0].lower().lstrip("~")
                 if bare_key in ("redirect", "rewrite") and "=" in part:
                     resource = normalize_redirect_resource(part.split("=", 1)[1])
@@ -2689,13 +2713,14 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
                 continue
             safe_redirect_export = redirect_resource in SAFE_REDIRECTS
             simple_redirect_export = not regex_pattern and safe_redirect_export
+            simple_popup_export = bool({"popup", "popunder"} & positive_types) or (is_exception and not regex_pattern and pattern.strip() in positive_simple_popup_patterns)
             if not regex_pattern:
                 # Safari represents redirect=noop*/empty-pixel resources as a
                 # hard block. Export those rules as well: element and fetch/XHR
                 # hooks can provide the semantically correct empty image, media,
                 # stylesheet, script or text response instead of a network error.
                 exact_redirect_exception = is_exception and pattern.strip() in positive_simple_redirect_patterns
-                if not simple_redirect_export and not exact_redirect_exception:
+                if not simple_redirect_export and not exact_redirect_exception and not simple_popup_export:
                     continue
                 try:
                     target_regex = pattern_to_javascript_regex(pattern)
@@ -2715,7 +2740,7 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             # condition (method/to/strict-party composition) made the normal
             # compiler drop the rule.
             strict_combo = bool(party and "strict" in party)
-            if not is_exception and not safe_redirect_export and safari_regex_supported(target_regex) and not methods and not to_values and not not_to_values and not top_values and not not_top_values and not strict_combo:
+            if not is_exception and not safe_redirect_export and not simple_popup_export and safari_regex_supported(target_regex) and not methods and not to_values and not not_to_values and not top_values and not not_top_values and not strict_combo:
                 continue
             key = (
                 target_regex, "match-case" in first, tuple(domains), tuple(not_domains),

@@ -531,9 +531,9 @@
     return targetRegex.test(location.href);
   }
 
-  function networkNavigationMatches(entry) {
-    const kind = window === window.top ? "document" : "subdocument";
-    if ((entry.types || []).length && !entry.types.includes(kind)) return false;
+  function networkNavigationMatches(entry, popup = false, forcedKind = "") {
+    const kind = forcedKind || (window === window.top ? "document" : "subdocument");
+    if (!navigationEntryTypeMatches(entry, kind, popup)) return false;
     if ((entry.methods || []).length && !entry.methods.includes("GET")) return false;
     const currentHost = pageHost();
     if ((entry.to || []).length && !entry.to.some((domain) => simpleHostMatches(currentHost, domain))) return false;
@@ -556,10 +556,11 @@
     return targetRegex.test(location.href);
   }
 
-  function networkNavigationRules() {
-    const positive = (networkBlockData.entries || []).filter(networkNavigationMatches).filter((entry) => !entry.conditional);
+  function networkNavigationRules(popup = false, kind = "") {
+    const matches = (entry) => networkNavigationMatches(entry, popup, kind);
+    const positive = (networkBlockData.entries || []).filter(matches).filter((entry) => !entry.conditional);
     if (!positive.length) return [];
-    const exceptions = (networkBlockData.exceptions || []).filter(networkNavigationMatches);
+    const exceptions = (networkBlockData.exceptions || []).filter(matches);
     if (positive.some((entry) => entry.important)) {
       return exceptions.some((entry) => entry.important) ? [] : positive;
     }
@@ -705,30 +706,34 @@
     try { return document.querySelector("base[target]")?.getAttribute("target") || ""; } catch (_) { return ""; }
   }
 
-  function namedBrowsingContextExists(name) {
-    if (!name) return false;
+  function namedBrowsingContext(name) {
+    if (!name) return null;
     try {
-      if (window.top?.name === name) return true;
+      if (window.top?.name === name) return window.top;
       let scope = window;
       while (scope) {
-        if (scope.frames?.[name]) return true;
+        if (scope.frames?.[name]) return scope.frames[name];
         if (scope === scope.parent) break;
         scope = scope.parent;
       }
     } catch (_) {}
     try {
       for (const frame of document.querySelectorAll("iframe[name],frame[name]")) {
-        if (frame.getAttribute("name") === name) return true;
+        if (frame.getAttribute("name") === name) return frame.contentWindow;
       }
     } catch (_) {}
     try {
       if (window.parent && window.parent !== window) {
         for (const frame of window.parent.document.querySelectorAll("iframe[name],frame[name]")) {
-          if (frame.getAttribute("name") === name) return true;
+          if (frame.getAttribute("name") === name) return frame.contentWindow;
         }
       }
     } catch (_) {}
-    return false;
+    return null;
+  }
+
+  function namedBrowsingContextExists(name) {
+    return !!namedBrowsingContext(name);
   }
 
   function navigationKindForTarget(target) {
@@ -744,13 +749,30 @@
     return "document";
   }
 
+  function navigationCreatesPopup(target) {
+    const raw = String(target || "");
+    const normalized = raw.toLowerCase();
+    if (!raw || normalized === "_self" || normalized === "_top" || normalized === "_parent") return false;
+    if (normalized === "_blank") return true;
+    try { if (window.top?.name === raw) return false; } catch (_) {}
+    return !namedBrowsingContextExists(raw);
+  }
+
+  function navigationEntryTypeMatches(entry, kind, popup) {
+    const types = entry.types || [];
+    if (!types.length) return true;
+    if (popup) return types.includes("popup") || types.includes("document");
+    return types.includes(kind);
+  }
+
   function blockedDocumentNavigationUrl(value, method, target) {
     if (!value) return false;
     const kind = navigationKindForTarget(target);
+    const popup = navigationCreatesPopup(target);
     const upperMethod = String(method || "GET").toUpperCase();
     return permissionNetworkDenied(value)
       || methodBlockRules(value, upperMethod, kind).length > 0
-      || networkBlockRules(value, upperMethod, kind).length > 0;
+      || networkNavigationBlockRules(value, upperMethod, kind, popup).length > 0;
   }
 
   for (const type of ["click", "auxclick"]) {
@@ -799,6 +821,64 @@
     };
   }
 
+  function createBlockedPopupDecoy() {
+    // Many video sites open a first-party/player window and an ad window from
+    // the same play click. A bare null is treated as "browser blocked the
+    // player popup" and playback aborts even though only the ad was blocked.
+    // Return a short-lived same-origin about:blank frame instead. It is hidden,
+    // never navigated to the advertisement, and gives the page the Window-like
+    // object it expects while the real popup stays closed.
+    try {
+      const root = document.documentElement;
+      if (!root) return null;
+      const frame = document.createElement("iframe");
+      frame.setAttribute("aria-hidden", "true");
+      frame.tabIndex = -1;
+      frame.src = "about:blank";
+      frame.style.cssText = "position:fixed;width:1px;height:1px;top:-2px;left:-2px;border:0;opacity:0;pointer-events:none";
+      root.appendChild(frame);
+      const popup = frame.contentWindow;
+      if (!popup) {
+        frame.remove();
+        return null;
+      }
+      let closed = false;
+      try { Object.defineProperty(popup, "closed", { configurable: true, get: () => closed || !frame.isConnected }); } catch (_) {}
+      try {
+        Object.defineProperty(popup, "close", {
+          configurable: true,
+          value: () => {
+            closed = true;
+            frame.remove();
+          },
+        });
+      } catch (_) {}
+      try { Object.defineProperty(popup, "opener", { value: window, configurable: true }); } catch (_) {}
+      try { Object.defineProperty(popup, "frameElement", { value: null, configurable: true }); } catch (_) {}
+      setTimeout(() => frame.remove(), 10000);
+      return popup;
+    } catch (_) {
+      return null;
+    }
+  }
+
+
+  function emulateNonPopupWindowOpen(url, targetName) {
+    const normalized = String(targetName || "").toLowerCase();
+    let targetWindow = null;
+    if (normalized === "_self") targetWindow = window;
+    else if (normalized === "_top") targetWindow = window.top;
+    else if (normalized === "_parent") targetWindow = window.parent || window;
+    else targetWindow = namedBrowsingContext(String(targetName || ""));
+    if (!targetWindow) return null;
+    try {
+      targetWindow.location.href = url;
+      return targetWindow;
+    } catch (_) {
+      return null;
+    }
+  }
+
   const nativeWindowOpen = window.open;
   if (typeof nativeWindowOpen === "function") {
     window.open = new Proxy(nativeWindowOpen, {
@@ -808,14 +888,34 @@
           if (original.trim()) {
             const cleaned = sanitizedNavigationUrl(original, location.href);
             const targetName = args.length < 2 || args[1] == null || String(args[1]) === "" ? "_blank" : String(args[1]);
-            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return null;
+            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return navigationCreatesPopup(targetName) ? createBlockedPopupDecoy() : null;
+            if (!navigationCreatesPopup(targetName)) {
+              const emulated = emulateNonPopupWindowOpen(cleaned || original, targetName);
+              if (emulated) return emulated;
+            }
             if (cleaned && cleaned !== original) {
               args = [...args];
               args[0] = cleaned;
             }
           }
         }
-        return Reflect.apply(target, thisArg, args);
+        const opened = Reflect.apply(target, thisArg, args);
+        if (opened === null) {
+          const targetName = args.length < 2 || args[1] == null || String(args[1]) === "" ? "_blank" : String(args[1]);
+          const original = typeof args[0] === "string" || args[0] instanceof URL ? String(args[0]) : "";
+          if (original.trim() && navigationCreatesPopup(targetName)) {
+            try {
+              if (/^https?:$/.test(new URL(original, location.href).protocol)) {
+                // Safari's native popup resource-type blocking happens inside the
+                // real window.open implementation. Convert that null result to the
+                // same playback-safe decoy even when a static rule was not exported
+                // to the JavaScript fallback matcher.
+                return createBlockedPopupDecoy();
+              }
+            } catch (_) {}
+          }
+        }
+        return opened;
       },
     });
   }
@@ -1844,26 +1944,34 @@
 
   const networkBlockTypeCache = new Map();
 
-  function networkBlockEntriesForKind(list, kind) {
+  function networkBlockEntriesForKinds(list, kinds) {
     if (!Array.isArray(list)) return [];
     let byKind = networkBlockTypeCache.get(list);
     if (!byKind) {
       byKind = new Map();
       networkBlockTypeCache.set(list, byKind);
     }
-    if (!byKind.has(kind)) {
-      byKind.set(kind, list.filter((entry) => !(entry.types || []).length || entry.types.includes(kind)));
+    const key = kinds.join("\u0000");
+    if (!byKind.has(key)) {
+      byKind.set(key, list.filter((entry) => !(entry.types || []).length || kinds.some((kind) => entry.types.includes(kind))));
     }
-    return byKind.get(kind);
+    return byKind.get(key);
   }
 
-  function networkBlockMatches(list, url, method, kind) {
+  function networkBlockEntriesForKind(list, kind) {
+    return networkBlockEntriesForKinds(list, [kind]);
+  }
+
+  function networkBlockMatches(list, url, method, kind, kindsOverride = null) {
     const targetHost = url.hostname.toLowerCase().replace(/\.$/, "");
     const upperMethod = String(method || "GET").toUpperCase();
     const found = [];
     const exactUrl = url.href;
     const insensitiveUrl = exactUrl.toLowerCase();
-    for (const entry of networkBlockEntriesForKind(list, kind)) {
+    const entries = kindsOverride
+      ? networkBlockEntriesForKinds(list, kindsOverride)
+      : networkBlockEntriesForKind(list, kind);
+    for (const entry of entries) {
       if ((entry.methods || []).length && !entry.methods.includes(upperMethod)) continue;
       if (entry.token) {
         const haystack = entry.matchCase ? exactUrl : insensitiveUrl;
@@ -1880,12 +1988,12 @@
     return found;
   }
 
-  function networkActionableRules(url, method, kind, includeConditional) {
-    const positive = networkBlockMatches(networkBlockData.entries, url, method, kind);
+  function networkActionableRules(url, method, kind, includeConditional, kindsOverride = null) {
+    const positive = networkBlockMatches(networkBlockData.entries, url, method, kind, kindsOverride);
     if (!positive.length) return [];
     const actionable = positive.filter((entry) => includeConditional || !entry.conditional);
     if (!actionable.length) return [];
-    const exceptions = networkBlockMatches(networkBlockData.exceptions, url, method, kind);
+    const exceptions = networkBlockMatches(networkBlockData.exceptions, url, method, kind, kindsOverride);
     if (actionable.some((entry) => entry.important)) {
       return exceptions.some((entry) => entry.important) ? [] : actionable;
     }
@@ -1900,6 +2008,13 @@
     } catch (_) {
       return null;
     }
+  }
+
+  function networkNavigationBlockRules(value, method, kind, popup) {
+    const url = networkUrlForKind(value, kind);
+    if (!url) return [];
+    const kinds = popup ? ["popup", "document"] : [kind];
+    return networkActionableRules(url, method, kind, false, kinds);
   }
 
   function networkBlockRules(value, method, kind) {
