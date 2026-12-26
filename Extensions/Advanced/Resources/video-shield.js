@@ -604,9 +604,22 @@
     try { location.replace(initialSkippedUrl); } catch (_) {}
   }
   stripLocationTrackingParams();
-  function blockedDocumentNavigationUrl(value, method) {
+  function defaultNavigationTarget() {
+    try { return document.querySelector("base[target]")?.getAttribute("target") || ""; } catch (_) { return ""; }
+  }
+
+  function navigationKindForTarget(target) {
+    const normalized = String(target || "").toLowerCase();
+    if (normalized === "_blank" || normalized === "_top") return "document";
+    if (normalized === "_parent") {
+      try { return window.parent === window.top ? "document" : "subdocument"; } catch (_) {}
+    }
+    return window === window.top ? "document" : "subdocument";
+  }
+
+  function blockedDocumentNavigationUrl(value, method, target) {
     if (!value) return false;
-    const kind = window === window.top ? "document" : "subdocument";
+    const kind = navigationKindForTarget(target);
     const upperMethod = String(method || "GET").toUpperCase();
     return permissionNetworkDenied(value)
       || methodBlockRules(value, upperMethod, kind).length > 0
@@ -621,7 +634,7 @@
       const href = link.getAttribute("href") || "";
       const cleaned = sanitizedNavigationUrl(href, location.href);
       const effective = cleaned || href;
-      if (blockedDocumentNavigationUrl(effective, "GET")) {
+      if (blockedDocumentNavigationUrl(effective, "GET", link.getAttribute("target") || defaultNavigationTarget())) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -636,7 +649,7 @@
     const action = submitter?.getAttribute?.("formaction") || form.getAttribute("action") || form.action;
     const method = submitter?.getAttribute?.("formmethod") || form.getAttribute("method") || "GET";
     const cleaned = sanitizedNavigationUrl(action, location.href);
-    if (blockedDocumentNavigationUrl(cleaned || action, method)) {
+    if (blockedDocumentNavigationUrl(cleaned || action, method, submitter?.getAttribute?.("formtarget") || form.getAttribute("target") || defaultNavigationTarget())) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -647,11 +660,33 @@
     } else if (cleaned !== form.action) form.action = cleaned;
   }, true);
 
+  const nativeFormSubmit = HTMLFormElement.prototype.submit;
+  if (typeof nativeFormSubmit === "function") {
+    HTMLFormElement.prototype.submit = function ultimateBlockerFormSubmit() {
+      const action = this.getAttribute("action") || this.action;
+      const method = this.getAttribute("method") || "GET";
+      const cleaned = sanitizedNavigationUrl(action, location.href);
+      if (blockedDocumentNavigationUrl(cleaned || action, method, this.getAttribute("target") || defaultNavigationTarget())) return undefined;
+      if (cleaned && cleaned !== this.action) this.action = cleaned;
+      return nativeFormSubmit.call(this);
+    };
+  }
+
   const nativeWindowOpen = window.open;
   if (typeof nativeWindowOpen === "function") {
     window.open = new Proxy(nativeWindowOpen, {
       apply(target, thisArg, args) {
-        cleanUrlArgument(args, 0);
+        if (typeof args[0] === "string" || args[0] instanceof URL) {
+          const original = String(args[0]);
+          if (original.trim()) {
+            const cleaned = sanitizedNavigationUrl(original, location.href);
+            if (blockedDocumentNavigationUrl(cleaned || original, "GET", "_blank")) return null;
+            if (cleaned && cleaned !== original) {
+              args = [...args];
+              args[0] = cleaned;
+            }
+          }
+        }
         return Reflect.apply(target, thisArg, args);
       },
     });
@@ -3881,7 +3916,7 @@
   if (typeof NativeWebSocket === "function") {
     window.WebSocket = new Proxy(NativeWebSocket, {
       construct(target, args) {
-        if (permissionNetworkDenied(args[0]) || networkBlockRules(args[0], "GET", "websocket").length) throw permissionError();
+        if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "GET", "websocket").length || networkBlockRules(args[0], "GET", "websocket").length) throw permissionError();
         return Reflect.construct(target, args);
       },
     });
@@ -3890,7 +3925,7 @@
   if (typeof NativeEventSource === "function") {
     window.EventSource = new Proxy(NativeEventSource, {
       construct(target, args) {
-        if (permissionNetworkDenied(args[0]) || networkBlockRules(args[0], "GET", "eventsource").length) throw permissionError();
+        if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "GET", "eventsource").length || networkBlockRules(args[0], "GET", "eventsource").length) throw permissionError();
         return Reflect.construct(target, args);
       },
     });
