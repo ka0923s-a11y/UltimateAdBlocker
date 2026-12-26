@@ -147,7 +147,11 @@ struct ContentView: View {
         // Screenshot mode: Safari can't reload blockers in the simulator; don't show its errors.
         if ProcessInfo.processInfo.arguments.contains("-UltimateBlockerScreenshots") { await refresh(); return }
         #endif
-        let rulesVersion = FilterManifest.bundled?.rulesVersion ?? FilterManifest.bundled?.generatedAt ?? "bundled"
+        let filterVersion = FilterManifest.bundled?.rulesVersion ?? FilterManifest.bundled?.generatedAt ?? "bundled"
+        // The compiled rule set also depends on the allowlist. Include it in the
+        // per-blocker version so an interrupted popup reload is reconciled the next
+        // time the app opens instead of being mistaken for an up-to-date filter compile.
+        let rulesVersion = filterVersion + "\u{2}" + Allowlist.domains.joined(separator: "\u{1}")
         // Rule compilation can take minutes on a phone. Refresh the independently
         // collected enabled/disabled state before even checking for an in-flight
         // reload; otherwise returning from Safari's settings during first-run
@@ -183,6 +187,7 @@ struct ContentView: View {
                 if error == nil { versions[ext.rawValue] = rulesVersion }
             }
             UltimateBlockerSettings.store.set(versions, forKey: key)
+            UltimateBlockerSettings.store.synchronize()
             if reloadAgainForce { currentForce = true }
         } while reloadAgain
         reloading = false
@@ -208,7 +213,10 @@ struct ContentView: View {
             refreshAgain = false
             var next: [UltimateBlockerExtension: Bool?] = [:]
             for ext in UltimateBlockerExtension.allCases {
-                next[ext] = await ExtensionStatus.isEnabled(ext)
+                // updateValue deliberately stores a nil state as an explicit "unknown"
+                // value. Optional dictionary subscript assignment is easy to read as
+                // key removal when the dictionary's Value itself is Optional.
+                next.updateValue(await ExtensionStatus.isEnabled(ext), forKey: ext)
             }
             withAnimation { states = next }
         } while refreshAgain
