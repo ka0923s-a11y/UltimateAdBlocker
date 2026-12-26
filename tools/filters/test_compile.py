@@ -219,6 +219,32 @@ class CosmeticRules(unittest.TestCase):
         out, _ = compile_lines("##.ad", "news.*#@#.ad")
         self.assertEqual(out[0]["trigger"]["unless-top-url"], [r"^[^:]+://+([^:/]+\.)*news\.[^/.:]+[/:]", r"^[^:]+://+([^:/]+\.)*news\.[cnoegam][a-z][a-z]?\.[a-z][a-z][/:]"])
 
+    def test_regex_cosmetic_domain_uses_supported_top_url_regex(self):
+        out, skipped = compile_lines(r"/^www\.selcuksportshd[a-z0-9-]+\.xyz$/##.banner")
+        self.assertFalse(skipped)
+        trigger = out[0]["trigger"]
+        self.assertNotIn("if-domain", trigger)
+        self.assertEqual(trigger["url-filter"], r"^[^:]+://+www\.selcuksportshd[a-z0-9-]+\.xyz[/:]")
+
+    def test_path_cosmetic_exception_uses_top_url_regex(self):
+        out, skipped = compile_lines("nijie.info/ad_log.php#@#._banner_view", "nijie.info##._banner_view")
+        self.assertFalse(skipped)
+        trigger = out[0]["trigger"]
+        self.assertEqual(trigger["unless-top-url"], [r"^[^:]+://+([^:/]+\.)*nijie\.info/ad_log\.php"])
+
+    def test_star_cosmetic_domain_is_generic_not_invalid_domain(self):
+        out, skipped = compile_lines("*##.cookie")
+        self.assertFalse(skipped)
+        self.assertEqual(out[0]["trigger"], {"url-filter": ".*"})
+
+    def test_entity_wildcard_hide_exception_uses_top_url(self):
+        out, skipped = compile_lines("@@*$ghide,domain=f1stream.*|fbstream.*")
+        self.assertFalse(skipped)
+        trigger = out[0]["trigger"]
+        self.assertNotIn("if-domain", trigger)
+        self.assertTrue(any("f1stream\\." in item for item in trigger["if-top-url"]))
+        self.assertTrue(any("fbstream\\." in item for item in trigger["if-top-url"]))
+
     def test_domain_specific_exceptions_are_grouped_per_selector(self):
         out, _ = compile_lines("a.com##.ad", "a.com##.banner", "sub.a.com#@#.ad")
         by_selector = {r["action"]["selector"]: r["trigger"] for r in out}

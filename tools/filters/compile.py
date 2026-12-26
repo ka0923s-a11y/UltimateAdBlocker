@@ -314,22 +314,83 @@ def escape_regex_literal(text: str) -> str:
     return re.escape(text).replace("\\-", "-")
 
 
+PLAIN_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9.-]*$")
+
+
+def is_plain_domain(domain: str) -> bool:
+    return bool(PLAIN_DOMAIN.fullmatch(domain))
+
+
+def regex_domain_url_condition(domain: str) -> str:
+    """Convert a `/host-regex/` cosmetic domain to a top-url regex.
+
+    Cosmetic regex domains are matched against a hostname, while if-top-url is
+    matched against the whole top document URL. Strip the customary host anchors
+    before adding the protocol prefix; otherwise a `^` after that prefix is
+    rejected by WebKit and one rule can make the entire blocker unloadable.
+    """
+    body = domain[1:-1]
+    if body.startswith("^"):
+        body = body[1:]
+    if body.endswith("$") and not body.endswith(r"\$"):
+        body = body[:-1]
+    if not body:
+        raise Skip("invalid-domain")
+    regex = r"^[^:]+://+" + body + DOMAIN_SEPARATOR_REGEX
+    if not safari_regex_supported(regex):
+        raise Skip("unsupported-regex-domain")
+    return regex
+
+
 def domain_url_conditions(domain: str) -> list[str]:
     """Safari regexes for top-url matching of a domain and its subdomains.
 
-    Safari's regex engine has no alternation or counted repetition. Entity
-    wildcards therefore use two conservative regexes: ordinary one-label public
-    suffixes, plus common two-part suffixes such as `.co.uk` represented by a
-    short organizational first label. In particular `x.amazon.evil.com` does not
-    match `amazon.*` merely because `amazon` is an embedded label.
+    Plain domains use the normal host prefix. Entity wildcards use conservative
+    public-suffix approximations. Regex domains, literal paths, and unusual
+    literals such as bracketed IP addresses are represented as top-url regexes;
+    values Safari cannot represent are rejected instead of being emitted as an
+    invalid if-domain entry that makes WebKit reject the whole rule list.
     """
+    domain = normalize_domain(domain)
+    if domain == "*":
+        return [".*"]
+    if domain.startswith("/") and domain.endswith("/") and len(domain) > 2:
+        return [regex_domain_url_condition(domain)]
+    if "/" in domain:
+        host, path = domain.split("/", 1)
+        if not host or not is_plain_domain(host):
+            raise Skip("invalid-domain")
+        escaped_path = escape_regex_literal("/" + path) if path else DOMAIN_SEPARATOR_REGEX
+        regex = host_prefix() + escape_regex_literal(host) + escaped_path
+        if not safari_regex_supported(regex):
+            raise Skip("invalid-domain")
+        return [regex]
     if domain.endswith(".*"):
-        base = host_prefix() + escape_regex_literal(normalize_domain(domain[:-2])) + r"\."
+        entity = normalize_domain(domain[:-2])
+        if not is_plain_domain(entity):
+            raise Skip("invalid-domain")
+        base = host_prefix() + escape_regex_literal(entity) + r"\."
         return [
             base + r"[^/.:]+[/:]",
             base + r"[cnoegam][a-z][a-z]?\.[a-z][a-z][/:]",
         ]
-    return [host_prefix() + escape_regex_literal(normalize_domain(domain)) + DOMAIN_SEPARATOR_REGEX]
+    if not is_plain_domain(domain) and not (domain.startswith("[") and domain.endswith("]")):
+        raise Skip("invalid-domain")
+    regex = host_prefix() + escape_regex_literal(domain) + DOMAIN_SEPARATOR_REGEX
+    if not safari_regex_supported(regex):
+        raise Skip("invalid-domain")
+    return [regex]
+
+
+def positive_domain_condition(domains) -> dict:
+    """Safari trigger for “one of these page domains”, including non-plain forms."""
+    values = sorted({normalize_domain(d) for d in domains if d})
+    if not values:
+        return {}
+    if all(is_plain_domain(d) for d in values):
+        return {"if-domain": ["*" + d for d in values]}
+    regexes = [regex for d in values for regex in domain_url_conditions(d)]
+    return {"if-top-url": sorted(set(regexes))}
 
 
 def domain_url_condition(domain: str) -> str:
@@ -598,7 +659,8 @@ def add_hide_exception(rules: Rules, line: str) -> None:
     pattern, opts = split_options(line[2:])
     host = re.match(r"^\|\|([a-z0-9.-]+)\^?$", pattern)
     if opts["domains"]:
-        trigger = {"url-filter": pattern_to_regex(pattern), "if-domain": sorted({"*" + d for d in opts["domains"]})}
+        trigger = {"url-filter": pattern_to_regex(pattern)}
+        trigger.update(positive_domain_condition(opts["domains"]))
     elif host:
         trigger = {"url-filter": ".*", "if-domain": ["*" + normalize_domain(host.group(1))]}
     else:
@@ -666,15 +728,9 @@ def network_rule(line: str) -> tuple[bool, dict]:
         # SafariConverterLib, skip it rather than silently ignoring the exclusions.
         raise Skip("mixed-domain-option")
     if opts["domains"]:
-        if any(d.endswith(".*") for d in opts["domains"]):
-            trigger["if-top-url"] = sorted({regex for d in opts["domains"] for regex in domain_url_conditions(d)})
-        else:
-            trigger["if-domain"] = sorted({"*" + d for d in opts["domains"]})
+        trigger.update(positive_domain_condition(opts["domains"]))
     elif opts["not_domains"]:
-        if any(d.endswith(".*") for d in opts["not_domains"]):
-            trigger["unless-top-url"] = sorted({regex for d in opts["not_domains"] for regex in domain_url_conditions(d)})
-        else:
-            trigger["unless-domain"] = sorted({"*" + d for d in opts["not_domains"]})
+        trigger.update(negative_domain_condition(opts["not_domains"]))
     action = {"type": "ignore-previous-rules" if allow else "block"}
     return allow, {"trigger": trigger, "action": action}
 
@@ -772,21 +828,36 @@ def add_cosmetic(rules: Rules, domains_text: str, sep: str, selector: str) -> No
             rules.global_hide_exceptions.add(selector)
             return
         for d in domains:
-            # Positive exact and entity-wildcard exception domains are both
-            # representable as top-url conditions. Negative exception domains are
-            # rare and need boolean subtraction Safari cannot express in one rule;
-            # retaining the positive side is still less harmful than dropping the
-            # exception altogether.
+            # Positive exact, regex, path, IP-literal, and entity-wildcard exception
+            # domains are representable as top-url conditions. Validate them while
+            # parsing so an unrepresentable value cannot escape into a trigger and
+            # make WebKit reject the whole blocker list.
+            bare = normalize_domain(d[1:] if d.startswith("~") else d)
+            if bare != "*" and not is_plain_domain(bare):
+                domain_url_conditions(bare)
+            if bare == "*" and not d.startswith("~"):
+                rules.global_hide_exceptions.add(selector)
+                break
             if d.startswith("~"):
-                rules.hide_exception_exclusions[selector].add(normalize_domain(d[1:]))
+                rules.hide_exception_exclusions[selector].add(bare)
             else:
-                rules.hide_exceptions[selector].add(normalize_domain(d))
+                rules.hide_exceptions[selector].add(bare)
         return
     if not domains:
         rules.generic_hide.append(selector)
         return
     pos = [normalize_domain(d) for d in domains if not d.startswith("~")]
     neg = [normalize_domain(d[1:]) for d in domains if d.startswith("~")]
+    # `*` is a global cosmetic domain, not a literal hostname. Emitting it as
+    # `**` in if-domain previously produced a rule WebKit could not interpret
+    # as intended. With exclusions it means “everywhere except these domains”.
+    pos = [d for d in pos if d != "*"]
+    for domain in pos + neg:
+        if not is_plain_domain(domain):
+            domain_url_conditions(domain)
+    if not pos and not neg:
+        rules.generic_hide.append(selector)
+        return
     if not pos:
         rules.domain_hide[("unless", tuple(sorted(set(neg))))].append(selector)
         return
@@ -920,9 +991,9 @@ def negative_domain_condition(domains) -> dict:
     values = sorted({d for d in domains if d})
     if not values:
         return {}
-    if all(not d.endswith(".*") and d != "*" for d in values):
+    if all(is_plain_domain(d) for d in values):
         return {"unless-domain": ["*" + d for d in values]}
-    regexes = [".*" if d == "*" else regex for d in values for regex in domain_url_conditions(d)]
+    regexes = [regex for d in values for regex in domain_url_conditions(d)]
     return {"unless-top-url": sorted(set(regexes))}
 
 
@@ -945,11 +1016,10 @@ def append_cosmetic_groups(cosmetic_out: list, rules: Rules, selectors: list,
     for (exceptions, exclusions), group_selectors in exception_groups.items():
         for group in chunks(group_selectors, SELECTORS_PER_RULE):
             negative = tuple(sorted(set(negative_domains) | set(exceptions)))
-            if positive_domains and not negative and all(not d.endswith(".*") for d in positive_domains):
-                cosmetic_out.append(hide_rule(group, {
-                    "url-filter": ".*",
-                    "if-domain": ["*" + d for d in positive_domains],
-                }))
+            if positive_domains and not negative and all(is_plain_domain(d) for d in positive_domains):
+                trigger = {"url-filter": ".*"}
+                trigger.update(positive_domain_condition(positive_domains))
+                cosmetic_out.append(hide_rule(group, trigger))
             else:
                 for positive in positive_domains or (None,):
                     url_filters = domain_url_conditions(positive) if positive else [".*"]

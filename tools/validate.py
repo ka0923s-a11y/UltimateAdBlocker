@@ -48,7 +48,7 @@ for name,b in config['blockers'].items():
   if set(trig.get('resource-type',[]))-valid_resources: err(f'{name}[{i}]: bad resource types'); break
   if act.get('type')=='css-display-none' and not act.get('selector'): err(f'{name}[{i}]: empty selector'); break
   for key in ('if-domain','unless-domain'):
-   if key in trig and any((not isinstance(d,str)) or not d.startswith('*') or not d.isascii() or d.lower()!=d for d in trig[key]):
+   if key in trig and any((not isinstance(d,str)) or not re.fullmatch(r'\*[a-z0-9][a-z0-9.-]*',d) for d in trig[key]):
     err(f'{name}[{i}]: bad {key}'); break
 
 proj=yaml.safe_load((root/'project.yml').read_text())
