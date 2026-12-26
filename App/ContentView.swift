@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var reloads: [UltimateBlockerExtension: ReloadResult] = [:]
     @State private var reloading = false
     @State private var reloadAgain = false
+    @State private var reloadAgainForce = false
     @State private var refreshing = false
     @State private var refreshAgain = false
     @State private var showSetup = false
@@ -147,35 +148,42 @@ struct ContentView: View {
         if ProcessInfo.processInfo.arguments.contains("-UltimateBlockerScreenshots") { await refresh(); return }
         #endif
         let rulesVersion = FilterManifest.bundled?.rulesVersion ?? FilterManifest.bundled?.generatedAt ?? "bundled"
+        // Rule compilation can take minutes on a phone. Refresh the independently
+        // collected enabled/disabled state before even checking for an in-flight
+        // reload; otherwise returning from Safari's settings during first-run
+        // compilation would leave the old off/unknown state on screen for minutes.
+        await refresh()
         guard !reloading else {
             // A quick succession of allowlist edits must not be lost: Safari may already
-            // have read the old value for the in-flight compile, so run once more.
+            // have read the old value for the in-flight compile, so run once more. A forced
+            // edit must also upgrade that follow-up pass; otherwise the first pass can mark
+            // the unchanged filter version as loaded and the repeat would skip the compile.
             reloadAgain = true
+            reloadAgainForce = reloadAgainForce || force
             return
         }
         reloading = true
-        // Rule compilation can take minutes on a phone. Show the independently
-        // collected enabled/disabled state first instead of holding the whole
-        // status screen hostage behind six multi-megabyte recompiles.
-        await refresh()
+        var currentForce = force
         let key = UltimateBlockerSettings.rulesLoadedVersionsKey
         repeat {
             reloadAgain = false
+            reloadAgainForce = false
             var versions = UltimateBlockerSettings.store.dictionary(forKey: key) as? [String: String] ?? [:]
             for ext in UltimateBlockerExtension.allCases where ext.isContentBlocker {
                 // A definite "off" does not need a multi-megabyte recompile. Unknown states
                 // are not treated as off: SafariServices errors must not drop allowlist updates.
                 // Forced refreshes are user/allowlist actions, so they always reach Safari.
-                if !force {
+                if !currentForce {
                     let enabled = await ExtensionStatus.isEnabled(ext)
                     guard enabled != false else { continue }
                 }
-                if !force && versions[ext.rawValue] == rulesVersion { continue }
+                if !currentForce && versions[ext.rawValue] == rulesVersion { continue }
                 let error = await ExtensionStatus.reload(ext)
                 reloads[ext] = error.map(ReloadResult.failed) ?? .loaded(Date())
                 if error == nil { versions[ext.rawValue] = rulesVersion }
             }
             UltimateBlockerSettings.store.set(versions, forKey: key)
+            if reloadAgainForce { currentForce = true }
         } while reloadAgain
         reloading = false
         // Close the tiny race where another edit arrives after the repeat condition
