@@ -1997,6 +1997,58 @@
     return nativeImageSetAttribute.call(this, name, value);
   };
 
+  function isImageInput(node) {
+    return node instanceof HTMLInputElement && String(node.getAttribute("type") || "").toLowerCase() === "image";
+  }
+
+  function prepareInputImageNetworkBlock(node) {
+    if (!isImageInput(node)) return;
+    try {
+      const src = node.getAttribute("src") || "";
+      const replacement = src ? blockedReplacementUrl(src, "image", transparentPixelUrl) : "";
+      if (replacement) node.setAttribute("src", replacement);
+    } catch (_) {}
+  }
+
+  const inputSrcDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "src");
+  if (inputSrcDescriptor?.set && inputSrcDescriptor.configurable !== false) {
+    Object.defineProperty(HTMLInputElement.prototype, "src", {
+      configurable: true,
+      enumerable: inputSrcDescriptor.enumerable,
+      get() { return inputSrcDescriptor.get.call(this); },
+      set(value) {
+        const replacement = isImageInput(this) ? blockedReplacementUrl(value, "image", transparentPixelUrl) : "";
+        inputSrcDescriptor.set.call(this, replacement || value);
+      },
+    });
+  }
+  const inputTypeDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "type");
+  if (inputTypeDescriptor?.set && inputTypeDescriptor.configurable !== false) {
+    Object.defineProperty(HTMLInputElement.prototype, "type", {
+      configurable: true,
+      enumerable: inputTypeDescriptor.enumerable,
+      get() { return inputTypeDescriptor.get.call(this); },
+      set(value) {
+        inputTypeDescriptor.set.call(this, value);
+        prepareInputImageNetworkBlock(this);
+      },
+    });
+  }
+
+  const nativeInputSetAttribute = HTMLInputElement.prototype.setAttribute;
+  if (typeof nativeInputSetAttribute === "function") {
+    HTMLInputElement.prototype.setAttribute = function ultimateBlockerInputSetAttribute(name, value) {
+      const lower = String(name).toLowerCase();
+      if (lower === "src" && isImageInput(this)) {
+        const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl);
+        if (replacement) return nativeInputSetAttribute.call(this, "src", replacement);
+      }
+      const result = nativeInputSetAttribute.apply(this, arguments);
+      if (lower === "type") prepareInputImageNetworkBlock(this);
+      return result;
+    };
+  }
+
   const sourceSrcsetDescriptor = Object.getOwnPropertyDescriptor(HTMLSourceElement.prototype, "srcset");
   const nativeSourceSrcsetSet = sourceSrcsetDescriptor?.set;
   if (nativeSourceSrcsetSet && sourceSrcsetDescriptor.configurable !== false) {
@@ -2009,6 +2061,35 @@
         return nativeSourceSrcsetSet.call(this, filtered === null ? value : filtered);
       },
     });
+  }
+
+  function isSvgImageElement(node) {
+    return typeof SVGImageElement !== "undefined" && node instanceof SVGImageElement;
+  }
+
+  function prepareSvgImageNetworkBlock(node) {
+    if (!isSvgImageElement(node)) return;
+    try {
+      for (const attr of ["href", "xlink:href"]) {
+        const value = node.getAttribute(attr) || "";
+        const replacement = value ? blockedReplacementUrl(value, "image", transparentPixelUrl) : "";
+        if (replacement) node.setAttribute(attr, replacement);
+      }
+    } catch (_) {}
+  }
+
+  if (typeof SVGImageElement !== "undefined") {
+    const nativeSvgImageSetAttribute = SVGImageElement.prototype.setAttribute;
+    if (typeof nativeSvgImageSetAttribute === "function") {
+      SVGImageElement.prototype.setAttribute = function ultimateBlockerSvgImageSetAttribute(name, value) {
+        const lower = String(name).toLowerCase();
+        if (lower === "href" || lower === "xlink:href") {
+          const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl);
+          if (replacement) return nativeSvgImageSetAttribute.call(this, name, replacement);
+        }
+        return nativeSvgImageSetAttribute.apply(this, arguments);
+      };
+    }
   }
 
   function blockedStyleUrl(value) {
@@ -2026,15 +2107,23 @@
     const rel = String(node.getAttribute?.("rel") || "").toLowerCase().split(/\s+/).filter(Boolean);
     if (!rel.length) return "";
     if (rel.includes("stylesheet")) return "style";
-    if (!rel.includes("preload") && !rel.includes("modulepreload")) return "";
+    if (rel.includes("prerender")) return "document";
+    if (!rel.includes("preload") && !rel.includes("modulepreload") && !rel.includes("prefetch")) return "";
     const as = String(node.getAttribute?.("as") || "").toLowerCase();
     if (as === "style") return "style";
     if (as === "image") return "image";
-    if (as === "script" || (!as && rel.includes("modulepreload"))) return "script";
+    if (as === "script" || as === "worker" || (!as && rel.includes("modulepreload"))) return "script";
+    if (as === "fetch") return "fetch";
     if (as === "audio" || as === "video" || as === "track") return "media";
     if (as === "document") return "subdocument";
     if (as === "embed" || as === "object") return "object";
     return "";
+  }
+
+  let cachedEmptyPreloadUrl = "";
+  function emptyPreloadReplacementUrl() {
+    if (!cachedEmptyPreloadUrl) cachedEmptyPreloadUrl = URL.createObjectURL(new Blob([""], { type: "text/plain" }));
+    return cachedEmptyPreloadUrl;
   }
 
   function linkReplacementFallback(kind, href) {
@@ -2042,20 +2131,36 @@
     if (kind === "style") return emptyStylesheetUrl;
     if (kind === "media") return () => noopMediaReplacementUrl(href);
     if (kind === "script") return () => typedRedirectReplacementUrl("noopjs", href, "script");
+    if (kind === "fetch") return emptyPreloadReplacementUrl;
     return "about:blank";
+  }
+
+  function resourceHintLinkKind(node) {
+    const rel = String(node.getAttribute?.("rel") || "").toLowerCase().split(/\s+/).filter(Boolean);
+    // dns-prefetch, preconnect and untyped prefetch are performance hints. Removing
+    // a blocked hint cannot break the destination resource itself, but prevents an otherwise
+    // invisible DNS/TCP connection to a tracker before any fetch occurs.
+    return rel.includes("dns-prefetch") || rel.includes("preconnect") || rel.includes("prefetch");
+  }
+
+  function blockedResourceHintUrl(value) {
+    return Boolean(value) && (permissionNetworkDenied(value) || networkBlockRules(value, "GET", "eventsource").length > 0);
   }
 
   function prepareStyleNetworkBlock(node) {
     if (!(node instanceof HTMLLinkElement)) return;
-    const kind = linkResourceKind(node);
-    if (!kind) return;
     try {
+      const kind = linkResourceKind(node);
       const href = node.getAttribute("href") || "";
-      const replacement = href ? blockedReplacementUrl(href, kind, linkReplacementFallback(kind, href)) : "";
-      if (replacement) node.setAttribute("href", replacement);
-      const imageSrcset = node.getAttribute("imagesrcset") || "";
-      const filteredSrcset = imageSrcset ? filteredImageSrcset(imageSrcset) : null;
-      if (filteredSrcset !== null) node.setAttribute("imagesrcset", filteredSrcset);
+      if (kind) {
+        const replacement = href ? blockedReplacementUrl(href, kind, linkReplacementFallback(kind, href)) : "";
+        if (replacement) node.setAttribute("href", replacement);
+        const imageSrcset = node.getAttribute("imagesrcset") || "";
+        const filteredSrcset = imageSrcset ? filteredImageSrcset(imageSrcset) : null;
+        if (filteredSrcset !== null) node.setAttribute("imagesrcset", filteredSrcset);
+      } else if (resourceHintLinkKind(node) && blockedResourceHintUrl(href)) {
+        node.removeAttribute("href");
+      }
     } catch (_) {}
   }
 
@@ -2067,6 +2172,7 @@
       enumerable: linkHrefDescriptor.enumerable,
       get() { return linkHrefDescriptor.get.call(this); },
       set(value) {
+        if (!linkResourceKind(this) && resourceHintLinkKind(this) && blockedResourceHintUrl(value)) return nativeLinkHrefSet.call(this, "");
         const kind = linkResourceKind(this);
         const replacement = kind
           ? blockedReplacementUrl(value, kind, linkReplacementFallback(kind, String(value || "")))
@@ -2079,6 +2185,9 @@
   if (typeof nativeLinkSetAttribute === "function") {
     HTMLLinkElement.prototype.setAttribute = function ultimateBlockerLinkSetAttribute(name, value) {
       const lower = String(name).toLowerCase();
+      if (lower === "href" && !linkResourceKind(this) && resourceHintLinkKind(this) && blockedResourceHintUrl(value)) {
+        return nativeLinkSetAttribute.call(this, "href", "");
+      }
       if (lower === "href" && linkResourceKind(this)) {
         const kind = linkResourceKind(this);
         const replacement = blockedReplacementUrl(value, kind, linkReplacementFallback(kind, String(value || "")));
@@ -2821,15 +2930,19 @@
     if (!root) return;
     if (root instanceof HTMLScriptElement) prepareScriptRewrite(root);
     if (root instanceof HTMLImageElement) prepareImageNetworkBlock(root);
+    if (isImageInput(root)) prepareInputImageNetworkBlock(root);
+    if (isSvgImageElement(root)) prepareSvgImageNetworkBlock(root);
     if (root instanceof HTMLMediaElement || root instanceof HTMLSourceElement) prepareMediaNetworkBlock(root);
     if (isFrameElement(root)) prepareIframeNetworkBlock(root);
     if (root instanceof HTMLLinkElement) prepareStyleNetworkBlock(root);
     if (root instanceof HTMLObjectElement || root instanceof HTMLEmbedElement) prepareObjectNetworkBlock(root);
     if (isPingElement(root)) preparePingNetworkBlock(root);
     if (root.shadowRoot) scanScripts(root.shadowRoot);
-    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],iframe[src],frame[src],link[href],link[imagesrcset],object[data],embed[src],video[src],audio[src],source[src],source[srcset],a[ping],area[ping]") || []) {
+    for (const node of root.querySelectorAll?.("script[src],img[src],img[srcset],input[type=image][src],image,iframe[src],frame[src],link[href],link[imagesrcset],object[data],embed[src],video[src],audio[src],source[src],source[srcset],a[ping],area[ping]") || []) {
       if (node instanceof HTMLScriptElement) prepareScriptRewrite(node);
       else if (node instanceof HTMLImageElement) prepareImageNetworkBlock(node);
+      else if (isImageInput(node)) prepareInputImageNetworkBlock(node);
+      else if (isSvgImageElement(node)) prepareSvgImageNetworkBlock(node);
       else if (isFrameElement(node)) prepareIframeNetworkBlock(node);
       else if (node instanceof HTMLLinkElement) prepareStyleNetworkBlock(node);
       else if (node instanceof HTMLObjectElement || node instanceof HTMLEmbedElement) prepareObjectNetworkBlock(node);
@@ -2853,6 +2966,8 @@
           // most lazy/preload-aware fetch paths complete.
           if (record.type === "attributes" && record.target instanceof HTMLLinkElement) prepareStyleNetworkBlock(record.target);
           if (record.type === "attributes" && isPingElement(record.target)) preparePingNetworkBlock(record.target);
+          if (record.type === "attributes" && isSvgImageElement(record.target)) prepareSvgImageNetworkBlock(record.target);
+          if (record.type === "attributes" && isImageInput(record.target)) prepareInputImageNetworkBlock(record.target);
           for (const node of record.addedNodes || []) scanScripts(node);
         }
       });
@@ -3134,12 +3249,17 @@
     return preferredRedirectEntry(networkRedirectRules(value, "GET", kind))?.replacement || "";
   }
 
+  const redirectedRecoveryKeys = new WeakMap();
+
   function recoverRedirectedElement(node) {
     let attribute = "";
     let kind = "";
     let replacement = "";
-    if (node instanceof HTMLImageElement) {
+    if (node instanceof HTMLImageElement || isImageInput(node)) {
       attribute = "src"; kind = "image"; replacement = transparentPixelUrl;
+    } else if (isSvgImageElement(node)) {
+      attribute = node.getAttribute("href") ? "href" : "xlink:href";
+      kind = "image"; replacement = transparentPixelUrl;
     } else if (node instanceof HTMLLinkElement) {
       attribute = "href"; kind = "style"; replacement = emptyStylesheetUrl;
     } else if (isFrameElement(node)) {
@@ -3156,8 +3276,8 @@
     const resource = redirectReplacementFor(current, kind);
     if (!resource) return false;
     const redirectedUrl = typedRedirectReplacementUrl(resource, current, kind) || replacement;
-    if (node.dataset.ultimateBlockerRedirectRecovered === current) return false;
-    node.dataset.ultimateBlockerRedirectRecovered = current;
+    if (redirectedRecoveryKeys.get(node) === current) return false;
+    redirectedRecoveryKeys.set(node, current);
     try {
       node.setAttribute(attribute, redirectedUrl);
       return true;
