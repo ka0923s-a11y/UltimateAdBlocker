@@ -128,9 +128,21 @@
 
   const packedEntries = payload.e || [];
   const scriptlets = payload.s || [];
+  const scriptletNames = payload.n || [];
+  function unpackedScriptlet(packed) {
+    // Current payloads store [name-table index, args, excluded?] to keep the
+    // document_start payload compact. Accept plain objects as a fallback so
+    // older generated data remains usable during development.
+    if (!Array.isArray(packed)) return packed || {};
+    return {
+      name: scriptletNames[packed[0]] || "",
+      args: Array.isArray(packed[1]) ? packed[1] : [],
+      excluded: Array.isArray(packed[2]) ? packed[2] : undefined,
+    };
+  }
   for (const index of [...found].sort((a, b) => a - b)) {
     const entry = packedEntries[index];
     if (!entry || (entry.x || []).some((domain) => hostMatches(domain))) continue;
-    for (const scriptletIndex of entry.s || []) apply(scriptlets[scriptletIndex] || {});
+    for (const scriptletIndex of entry.s || []) apply(unpackedScriptlet(scriptlets[scriptletIndex]));
   }
 })();

@@ -201,11 +201,11 @@ advanced_manifest=manifest.get('advanced',{})
 advanced_total=len(advanced_rules)+scriptlet_count+inline_count+procedural_count+sum(advanced_manifest.get(key,0) for key in ('removeparamRules','urlskipRules','uritransformRules','replaceRules','methodBlockRules','cspRules','headerBlockRules','permissionRules','navigationBlockRules','networkBlockRules'))
 if advanced_manifest.get('cssRules')!=len(advanced_rules) or advanced_manifest.get('scriptletRules')!=scriptlet_count or advanced_manifest.get('inlineRules')!=inline_count or advanced_manifest.get('proceduralRules')!=procedural_count or advanced_manifest.get('rules')!=advanced_total: err('advanced manifest count mismatch')
 library=(root/'Extensions/Advanced/Resources/advanced-scriptlets.js').read_text()
+supported=set()
 if not re.search(r'globalThis\.ultimateBlockerScriptlets\s*=\s*scriptlets\s*;',library) or re.search(r'^(import|export)\s',library,re.M): err('advanced-scriptlets.js: bad classic-script wrapper')
 else:
  map_start=re.search(r'var\s+scriptletsMap\s*=\s*\{',library)
  end=library.find('};',map_start.end() if map_start else -1)
- supported=set()
  if map_start and end>map_start.end():
   segment=library[map_start.end():end]
   for m in re.finditer(r'(?:^|,)\s*(?:"([^"]+)"|([A-Za-z0-9_$-]+))\s*:',segment):
@@ -213,6 +213,33 @@ else:
  used={sc['name'] for entry in scriptlet_entries for sc in entry.get('scriptlets',[]) if isinstance(sc,dict)}
  missing=sorted(used-supported)
  if missing: err('advanced-scriptlets.js: missing implementations for '+','.join(missing[:8]))
+core_payload=assigned_json(root/'Extensions/Advanced/Resources/advanced-scriptlet-core-rules.js','globalThis.ultimateBlockerScriptletCoreRules = ')
+if not isinstance(core_payload,dict):
+ err('advanced-scriptlet-core-rules.js: bad structure')
+else:
+ names=core_payload.get('n')
+ entries=core_payload.get('e')
+ scriptlets=core_payload.get('s')
+ exact=core_payload.get('x')
+ exact_indexes=core_payload.get('xi')
+ entity=core_payload.get('y')
+ entity_indexes=core_payload.get('yi')
+ if not all(isinstance(value,list) for value in (names,entries,scriptlets,exact,exact_indexes,entity,entity_indexes,core_payload.get('w'))):
+  err('advanced-scriptlet-core-rules.js: missing index arrays')
+ else:
+  if len(exact)!=len(exact_indexes) or len(entity)!=len(entity_indexes): err('advanced-scriptlet-core-rules.js: domain index length mismatch')
+  bad_reference=False
+  for packed in scriptlets:
+   if not isinstance(packed,list) or len(packed)<2 or not isinstance(packed[0],int) or packed[0]<0 or packed[0]>=len(names) or not isinstance(packed[1],list):
+    bad_reference=True; break
+  if bad_reference: err('advanced-scriptlet-core-rules.js: bad packed scriptlet')
+  for entry in entries:
+   if not isinstance(entry,dict) or any(not isinstance(index,int) or index<0 or index>=len(scriptlets) for index in entry.get('s',[])):
+    bad_reference=True; break
+  if bad_reference: err('advanced-scriptlet-core-rules.js: bad scriptlet reference')
+  core_names={names[packed[0]] for packed in scriptlets if isinstance(packed,list) and len(packed)>=2 and isinstance(packed[0],int) and 0<=packed[0]<len(names)}
+  core_missing=sorted(core_names-supported)
+  if core_missing: err('advanced-scriptlets.js: missing early implementations for '+','.join(core_missing[:8]))
 xcstrings=json.loads((root/'App/Localizable.xcstrings').read_text())
 for key,value in xcstrings.get('strings',{}).items():
  for language in ('ja','ru'):

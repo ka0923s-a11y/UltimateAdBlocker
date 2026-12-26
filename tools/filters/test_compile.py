@@ -1071,7 +1071,8 @@ class Navigation(unittest.TestCase):
         self.assertEqual(payload["y"], ["google"])
         self.assertEqual(payload["yi"], [[0]])
         self.assertEqual(payload["w"], [["*", 0]])
-        self.assertEqual(len(payload["s"]), 1)
+        self.assertEqual(payload["n"], ["set-constant"])
+        self.assertEqual(payload["s"], [[0, ["a", "1"]]])
         self.assertEqual(payload["e"][0]["s"], [0])
 
 

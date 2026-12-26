@@ -3293,6 +3293,61 @@ EARLY_SCRIPTLET_NAMES = {
     "xml-prune",
     "set-constant",
     "ubo-set",
+    "ubo-set-constant",
+    # uBO aliases and network/timer primitives have the same document_start
+    # timing requirement as their canonical AdGuard names.
+    "ubo-acis",
+    "ubo-abort-current-inline-script",
+    "ubo-aost",
+    "prevent-eval-if",
+    "noeval",
+    "adjust-setTimeout",
+    "adjust-setInterval",
+    "prevent-element-src-loading",
+    "prevent-innerHTML",
+    "ubo-prevent-innerHTML",
+    "prevent-navigation",
+    "prevent-refresh",
+    "refresh-defuser",
+    "prevent-requestAnimationFrame",
+    "ubo-norafif",
+    "json-prune-fetch-response",
+    "json-prune-xhr-response",
+    "json-edit",
+    "json-edit-fetch-response",
+    "json-edit-xhr-response",
+    "json-edit-fetch-request",
+    "jsonl-edit-xhr-response",
+    "evaldata-prune",
+    "m3u-prune",
+    "mpegdash-prune",
+    "nowebrtc",
+    "prevent-canvas",
+    "no-topics",
+    "no-protected-audience",
+    "trusted-replace-argument",
+    "trusted-suppress-native-method",
+    "trusted-prevent-xhr",
+    "trusted-replace-fetch-response",
+    "trusted-replace-xhr-response",
+    "trusted-prevent-dom-bypass",
+    "trusted-json-set",
+    "edit-object-on-setter",
+    # Cookie/storage state is often read by anti-adblock code in the first
+    # inline script. Installing it later can therefore be too late.
+    "set-cookie",
+    "trusted-set-cookie",
+    "set-cookie-reload",
+    "trusted-set-cookie-reload",
+    "remove-cookie",
+    "ubo-cookie-remover",
+    "ubo-set-cookie",
+    "ubo-set-cookie-reload",
+    "set-local-storage-item",
+    "trusted-set-local-storage-item",
+    "set-session-storage-item",
+    "trusted-set-session-storage-item",
+    "ubo-set-local-storage-item",
     # Network-surrogate APIs are also timing-critical: pages often probe
     # adsbygoogle/GPT/IMA immediately after their blocked scripts would have run.
     "googlesyndication_adsbygoogle.js",
@@ -3317,20 +3372,32 @@ def early_scriptlet_payload(entries: list[dict]) -> dict:
 
     A registered document_start script cannot afford to build a host index in
     every frame. The compiler therefore emits exact/entity reverse indexes and
-    deduplicates repeated scriptlet invocations once at build time.
+    deduplicates repeated scriptlet invocations once at build time. Scriptlet
+    objects are packed as [name-table index, args, excluded?] because repeating
+    the same name/key strings across thousands of unique invocations would
+    add substantial per-frame parse and memory cost on iOS.
     """
     exact: dict[str, list[int]] = defaultdict(list)
     entity: dict[str, list[int]] = defaultdict(list)
     wildcard: list[list] = []
     scriptlet_ids: dict[str, int] = {}
-    scriptlets: list[dict] = []
+    scriptlet_name_ids: dict[str, int] = {}
+    scriptlet_names: list[str] = []
+    scriptlets: list[list] = []
     packed_entries: list[dict] = []
 
     def scriptlet_id(scriptlet: dict) -> int:
         key = json.dumps(scriptlet, separators=(",", ":"), sort_keys=True)
         if key not in scriptlet_ids:
+            name = str(scriptlet.get("name") or "")
+            if name not in scriptlet_name_ids:
+                scriptlet_name_ids[name] = len(scriptlet_names)
+                scriptlet_names.append(name)
+            packed_scriptlet = [scriptlet_name_ids[name], scriptlet.get("args") or []]
+            if scriptlet.get("excluded"):
+                packed_scriptlet.append(scriptlet["excluded"])
             scriptlet_ids[key] = len(scriptlets)
-            scriptlets.append(scriptlet)
+            scriptlets.append(packed_scriptlet)
         return scriptlet_ids[key]
 
     for index, entry in enumerate(entries):
@@ -3354,6 +3421,7 @@ def early_scriptlet_payload(entries: list[dict]) -> dict:
         "yi": [entity[domain] for domain in entity_domains],
         "w": wildcard,
         "e": packed_entries,
+        "n": scriptlet_names,
         "s": scriptlets,
     }
 
