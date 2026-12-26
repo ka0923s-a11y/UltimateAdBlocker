@@ -183,10 +183,10 @@ if not isinstance(advanced_url_rules,dict):
  err('advanced-removeparam-rules.js: bad structure')
 else:
  required_sections=['urlskip','uritransform','replace','methodBlock','csp','headerBlock','permissions','navigationBlock','networkBlock']
- if not isinstance(advanced_url_rules.get('global'),list) or not isinstance(advanced_url_rules.get('sites'),list) or not isinstance(advanced_url_rules.get('regex'),list):
+ if not isinstance(advanced_url_rules.get('global'),list) or not isinstance(advanced_url_rules.get('sites'),list) or not isinstance(advanced_url_rules.get('regex'),list) or not isinstance(advanced_url_rules.get('exceptionEntries'),list):
   err('advanced-removeparam-rules.js: bad removeparam structure')
  else:
-  for i,entry in enumerate(advanced_url_rules['regex']):
+  for i,entry in enumerate(advanced_url_rules['regex']+advanced_url_rules['exceptionEntries']):
    if not isinstance(entry,dict) or not isinstance(entry.get('pattern'),str) or not isinstance(entry.get('target'),str):
     err(f'advanced-removeparam-rules.js: bad regex entry {i}')
     break
@@ -211,7 +211,7 @@ else:
  surrogate_redirects=advanced_url_rules.get('surrogateRedirects')
  if not isinstance(surrogate_redirects,dict) or not surrogate_redirects or any(not isinstance(value,list) or len(value)!=2 or not isinstance(value[0],str) or not isinstance(value[1],list) for value in surrogate_redirects.values()):
   err('advanced-removeparam-rules.js: bad surrogateRedirects structure')
- removeparam_count=len(advanced_url_rules.get('global',[]))+sum(len(site.get('params',[])) for site in advanced_url_rules.get('sites',[]) if isinstance(site,dict))+len(advanced_url_rules.get('regex',[]))
+ removeparam_count=len(advanced_url_rules.get('global',[]))+sum(len(site.get('params',[])) for site in advanced_url_rules.get('sites',[]) if isinstance(site,dict))+len(advanced_url_rules.get('regex',[]))+len(advanced_url_rules.get('exceptionEntries',[]))
  expected_counts={
   'removeparamRules':removeparam_count,
   'urlskipRules':len(advanced_url_rules['urlskip']['entries']),

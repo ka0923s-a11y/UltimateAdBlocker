@@ -1146,7 +1146,24 @@ def emit(rules: Rules, allow_navigation: bool = False) -> list:
     # blocks, matching SafariConverterLib's documentExceptions group. They are
     # also how filter lists disable filtering on broken/banking sites.
     document_normal, document_important = split_important(rules.document_allow)
-    return network_out + cosmetic_out + document_normal + document_important
+    combined = network_out + cosmetic_out + document_normal + document_important
+    # Large cosmetic groups can converge on identical trigger/action pairs after
+    # domain compression or end-separator expansion. Exact duplicates cost scarce
+    # Safari budget without changing semantics; keep the first occurrence so rule
+    # priority and exception ordering are unchanged.
+    deduped = []
+    last_seen: dict[str, int] = {}
+    ignore_positions = []
+    for position, rule in enumerate(combined):
+        key = json.dumps(rule, sort_keys=True, separators=(",", ":"))
+        previous = last_seen.get(key)
+        if previous is not None and not any(previous < ignore < position for ignore in ignore_positions):
+            continue
+        last_seen[key] = position
+        if rule["action"]["type"] == "ignore-previous-rules":
+            ignore_positions.append(position)
+        deduped.append(rule)
+    return deduped
 
 def enforce_rule_budget(out: list[dict], limit: int) -> tuple[list[dict], int]:
     """Drop the lowest-priority normal network blocks when a list grows past Safari's cap.
@@ -1683,6 +1700,8 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
     site_params: dict[str, set[str]] = defaultdict(set)
     regex_params: list[dict] = []
     regex_seen: set[tuple] = set()
+    exception_params: list[dict] = []
+    exception_seen: set[tuple] = set()
     exception_hosts: set[str] = set()
     ordered = [cache / name for name in (list_order or [])]
     ordered += sorted(path for path in cache.glob("*.txt") if path not in ordered)
@@ -1756,7 +1775,7 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             "types": sorted(kinds),
         }
 
-    def append_scoped(body: str, flags: str, pattern: str, parts: list[str]) -> bool:
+    def append_scoped(body: str, flags: str, pattern: str, parts: list[str], entries: list[dict], seen: set[tuple], bare: bool = False) -> bool:
         scope = parse_scope(parts)
         if scope is None:
             return False
@@ -1771,10 +1790,10 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             body, flags, target_regex, match_case, tuple(scope["domains"]), tuple(scope["notDomains"]),
             tuple(scope["to"]), tuple(scope["types"]), scope["party"],
         )
-        if key in regex_seen:
+        if key in seen:
             return True
-        regex_seen.add(key)
-        regex_params.append({
+        seen.add(key)
+        entry = {
             "pattern": body,
             "flags": flags,
             "target": target_regex,
@@ -1785,7 +1804,10 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             "to": scope["to"],
             "party": scope["party"],
             "types": scope["types"],
-        })
+        }
+        if bare:
+            entry["bare"] = True
+        entries.append(entry)
         return True
 
     for path in paths:
@@ -1803,13 +1825,30 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             if not removeparam and not bare_exception:
                 continue
             host_match = host_pattern.match(pattern.strip())
+            regex_value = re.fullmatch(r"/(.+)/([a-z]*)", removeparam, re.I | re.S)
             if line.startswith("@@"):
-                exception_host_match = host_match or exception_host_pattern.match(pattern.strip())
-                if exception_host_match:
-                    exception_hosts.add(normalize_domain(exception_host_match.group(1)))
+                body, flags, bare = "", "", False
+                valid = False
+                if regex_value:
+                    body, flags = regex_value.group(1), regex_value.group(2).lower()
+                    if flags in ("", "i") and not body.startswith("~"):
+                        try:
+                            re.compile(body, re.I if "i" in flags else 0)
+                            valid = True
+                        except re.error:
+                            pass
+                elif bare_exception:
+                    bare = True
+                    valid = True
+                elif re.fullmatch(r"[A-Za-z0-9_%-]{1,80}", removeparam or ""):
+                    body = "^" + re.escape(removeparam) + "="
+                    valid = True
+                if not valid or not append_scoped(body, flags, pattern, parts, exception_params, exception_seen, bare):
+                    exception_host_match = host_match or exception_host_pattern.match(pattern.strip())
+                    if exception_host_match:
+                        exception_hosts.add(normalize_domain(exception_host_match.group(1)))
                 continue
 
-            regex_value = re.fullmatch(r"/(.+)/([a-z]*)", removeparam, re.I | re.S)
             if regex_value:
                 body, flags = regex_value.group(1), regex_value.group(2).lower()
                 if flags not in ("", "i") or body.startswith("~"):
@@ -1818,7 +1857,7 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
                     re.compile(body, re.I if "i" in flags else 0)
                 except re.error:
                     continue
-                append_scoped(body, flags, pattern, parts)
+                append_scoped(body, flags, pattern, parts, regex_params, regex_seen)
                 continue
             if removeparam.startswith("/") or "=" in removeparam or "*" in removeparam:
                 continue
@@ -1842,7 +1881,7 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             elif host_match and not scope["domains"] and not scope["notDomains"] and not scope["to"] and not scope["party"] and not scope["types"]:
                 site_params[normalize_domain(host_match.group(1))].add(param)
             else:
-                append_scoped("^" + re.escape(param) + "=", "", pattern, parts)
+                append_scoped("^" + re.escape(param) + "=", "", pattern, parts, regex_params, regex_seen)
     return {
         "global": sorted(global_params),
         "sites": [
@@ -1850,6 +1889,7 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             for domain, params in sorted(site_params.items()) if params
         ],
         "regex": regex_params,
+        "exceptionEntries": exception_params,
         "exceptions": sorted(exception_hosts),
     }
 
@@ -1986,7 +2026,7 @@ def compile_advanced_urlskips(cache: Path, list_order: list[str] | None = None) 
                 entry["target"] = target_regex
                 entry["matchCase"] = "match-case" in first
             entries.append(entry)
-    return {"entries": entries, "exceptions": sorted(exception_hosts)}
+    return {"entries": [compact_advanced_rule_entry(entry) for entry in entries], "exceptions": sorted(exception_hosts)}
 
 
 
@@ -2230,7 +2270,7 @@ def compile_advanced_replaces(cache: Path, list_order: list[str] | None = None) 
                 "replacement": replacement,
                 "flags": flags,
             })
-    return {"entries": entries}
+    return {"entries": [compact_advanced_rule_entry(entry) for entry in entries]}
 
 
 
@@ -2329,7 +2369,10 @@ def compile_advanced_method_blocks(cache: Path, list_order: list[str] | None = N
                 "types": sorted(normalized_types),
             }
             (exceptions if is_exception else positive).append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 def required_literal_token(regex: str) -> str:
@@ -2401,6 +2444,31 @@ def required_literal_token(regex: str) -> str:
     generic = {"http", "https", "www", "com", "net", "org", "http://", "https://", "http://www.", "https://www."}
     useful = [token for token in tokens if len(token) >= 5 and token.lower() not in generic]
     return max(useful, key=len) if useful else ""
+
+
+def compact_advanced_rule_entry(entry: dict) -> dict:
+    """Omit default-valued rule fields from the per-frame MAIN-world payload.
+
+    The runtime treats missing arrays as empty, missing booleans as false, and
+    missing party/replacement/priority values as unrestricted/default. Dropping
+    those keys is lossless but saves hundreds of kilobytes of JSON parsing and
+    memory in every frame.
+    """
+    out = dict(entry)
+    for key in ("domains", "notDomains", "to", "notTo", "top", "notTop", "methods", "denyallow", "types", "required", "pathSuffix"):
+        if not out.get(key):
+            out.pop(key, None)
+    for key in ("party", "token", "targetHost"):
+        if not out.get(key):
+            out.pop(key, None)
+    for key in ("matchCase", "important", "conditional"):
+        if out.get(key) is False:
+            out.pop(key, None)
+    if out.get("replacement") is None:
+        out.pop("replacement", None)
+    if not out.get("redirectPriority"):
+        out.pop("redirectPriority", None)
+    return out
 
 
 def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = None) -> dict:
@@ -2704,7 +2772,10 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     for entry in merged_exceptions.values():
         entry["domains"] = sorted(entry["domains"])
         exceptions.append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 def compile_advanced_csp_rules(cache: Path, list_order: list[str] | None = None) -> dict:
@@ -2819,7 +2890,10 @@ def compile_advanced_csp_rules(cache: Path, list_order: list[str] | None = None)
                 "csp": csp,
             }
             (exceptions if is_exception else positive).append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 def compile_advanced_header_blocks(cache: Path, list_order: list[str] | None = None) -> dict:
@@ -2931,7 +3005,10 @@ def compile_advanced_header_blocks(cache: Path, list_order: list[str] | None = N
                 "not": negated_header,
             }
             (exceptions if is_exception else positive).append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 def compile_advanced_permissions(cache: Path, list_order: list[str] | None = None) -> dict:
@@ -3031,7 +3108,10 @@ def compile_advanced_permissions(cache: Path, list_order: list[str] | None = Non
                 "permissions": sorted(set(names)),
             }
             (exceptions if is_exception else positive).append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 def compile_advanced_navigation_blocks(cache: Path, list_order: list[str] | None = None) -> dict:
@@ -3140,7 +3220,10 @@ def compile_advanced_navigation_blocks(cache: Path, list_order: list[str] | None
                 "types": sorted(kinds),
             }
             (exceptions if is_exception else positive).append(entry)
-    return {"entries": positive, "exceptions": exceptions}
+    return {
+        "entries": [compact_advanced_rule_entry(entry) for entry in positive],
+        "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+    }
 
 
 EXTENDED_CSS_UNSUPPORTED = re.compile(
@@ -3763,7 +3846,7 @@ def main() -> int:
         resource: [name, args]
         for resource, (name, args) in sorted(SURROGATE_REDIRECTS.items())
     }
-    removeparam_count = len(removeparams["global"]) + sum(len(site["params"]) for site in removeparams["sites"]) + len(removeparams.get("regex", []))
+    removeparam_count = len(removeparams["global"]) + sum(len(site["params"]) for site in removeparams["sites"]) + len(removeparams.get("regex", [])) + len(removeparams.get("exceptionEntries", []))
     urlskip_count = len(urlskips["entries"])
     uritransform_count = len(uritransforms["entries"])
     replace_count = len(replaces["entries"])

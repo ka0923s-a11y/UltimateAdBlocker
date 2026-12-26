@@ -33,6 +33,24 @@ class NetworkRules(unittest.TestCase):
         out, _ = compile_lines("||ads.example^", "||ads.example^")
         self.assertEqual(len([r for r in out if r["action"]["type"] == "block"]), 1)
 
+    def test_exact_duplicate_after_ignore_is_preserved(self):
+        block = {"trigger": {"url-filter": "tracker"}, "action": {"type": "block"}}
+        important = {"trigger": {"url-filter": "tracker"}, "action": {"type": "block"}, "_important": True}
+        exception = {"trigger": {"url-filter": "tracker"}, "action": {"type": "ignore-previous-rules"}}
+        rules = c.Rules()
+        rules.block.extend([dict(block), important])
+        rules.allow.append(exception)
+        out = c.emit(rules)
+        self.assertEqual([r["action"]["type"] for r in out], ["block", "ignore-previous-rules", "block"])
+
+    def test_exact_duplicate_without_intervening_ignore_is_dropped(self):
+        block = {"trigger": {"url-filter": "tracker"}, "action": {"type": "block"}}
+        important = {"trigger": {"url-filter": "tracker"}, "action": {"type": "block"}, "_important": True}
+        rules = c.Rules()
+        rules.block.extend([dict(block), important])
+        out = c.emit(rules)
+        self.assertEqual([r["action"]["type"] for r in out], ["block"])
+
     def test_bare_host_subsumes_more_specific_rules(self):
         rules = c.Rules()
         c.parse_list("||example.com^\n||sub.example.com^\n||example.com/tracker.js\n||other.example^", rules, True, False)
@@ -596,7 +614,8 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(reddit["types"], ["document"])
         self.assertEqual(reddit["target"], r"^[^:]+://+([^:/]+\.)*reddit\.com[/:]")
         self.assertNotIn("api.example.com", [site["domain"] for site in out["sites"]])
-        self.assertIn("web.archive.org", out["exceptions"])
+        self.assertEqual(out["exceptions"], [])
+        self.assertTrue(any(entry.get("bare") and entry.get("targetHost") == "web.archive.org" for entry in out["exceptionEntries"]))
 
     def test_regex_removeparam_compilation_preserves_video_scopes(self):
         import tempfile
@@ -616,6 +635,27 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(entries[("web_only=", ("document",))]["target"], r"^[^:]+://+([^:/]+\.)*reddit\.com[/:]")
         self.assertEqual(entries[("^utm_", ())]["types"], [])
         self.assertEqual(len(entries), 3)
+
+    def test_removeparam_exceptions_are_scoped_not_host_wide(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "@@||che168.com^$xhr,removeparam=s_cid\n"
+                "@@||web.archive.org/*/http$removeparam\n"
+                "@@||archive.*/http$removeparam,doc,to=archive.fo"
+            )
+            out = c.compile_advanced_removeparams(Path(tmp))
+        self.assertEqual(out["exceptions"], [])
+        entries = out["exceptionEntries"]
+        self.assertEqual(len(entries), 3)
+        exact = entries[0]
+        self.assertEqual(exact["pattern"], "^s_cid=")
+        self.assertEqual(exact["types"], ["fetch"])
+        self.assertNotIn("bare", exact)
+        self.assertTrue(entries[1]["bare"])
+        self.assertEqual(entries[2]["to"], ["archive.fo"])
+        self.assertEqual(entries[2]["types"], ["document"])
 
     def test_urlskip_compilation_preserves_conservative_redirect_rules(self):
         import tempfile
@@ -808,7 +848,7 @@ class AdvancedScriptlets(unittest.TestCase):
             )
             out = c.compile_advanced_navigation_blocks(Path(tmp))
         self.assertEqual(len(out["entries"]), 2)
-        self.assertEqual(sorted(entry["matchCase"] for entry in out["entries"]), [False, True])
+        self.assertEqual(sorted(entry.get("matchCase", False) for entry in out["entries"]), [False, True])
 
     def test_removeparam_to_scope_does_not_become_global(self):
         import tempfile
@@ -950,7 +990,7 @@ class AdvancedScriptlets(unittest.TestCase):
         conditional = next(entry for entry in out["entries"] if entry["target"] == ".*")
         direct = next(entry for entry in out["entries"] if "cdn" in entry["target"])
         self.assertTrue(conditional["conditional"])
-        self.assertFalse(direct["conditional"])
+        self.assertFalse(direct.get("conditional", False))
         self.assertEqual(conditional["redirectPriority"], -1)
         self.assertEqual(direct["redirectPriority"], 10)
 

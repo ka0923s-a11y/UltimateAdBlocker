@@ -1,5 +1,5 @@
 ! Title: Phishing URL Blocklist
-! Updated: 2026-12-26T00:02:29Z
+! Updated: 2026-12-26T12:02:27Z
 ! Expires: 12 hours (update frequency)
 ! Homepage: https://gitlab.com/malware-filter/phishing-filter
 ! License: https://gitlab.com/malware-filter/phishing-filter#license
@@ -960,7 +960,6 @@ allegro.bezpiecznaplatnosc24.sbs
 allegro.bnbnnb.sbs
 allegro.body0329-120.beer
 allegro.borderproven75.sbs
-allegro.breezeworld.cfd
 allegro.com-numerbiletu83219313.sbs
 allegro.csreef.sbs
 allegro.dawdawd.top
@@ -1003,7 +1002,6 @@ allegro.limevoyage.cfd
 allegro.lionmeta.sbs
 allegro.lokalna-ofeta893724781.cfd
 allegro.lokalna0340-902.shop
-allegro.lokalne-oferty8423.sbs
 allegro.lunanews.xyz
 allegro.marsh-3.sbs
 allegro.matrixpull.sbs
@@ -1017,7 +1015,6 @@ allegro.o09322.sbs
 allegro.o107894802.shop
 allegro.o19872.sbs
 allegro.o89042.sbs
-allegro.o900122.sbs
 allegro.o9013.sbs
 allegro.o90320.sbs
 allegro.o90321.sbs
@@ -1118,7 +1115,6 @@ allegro.pl-xbox-series-x-oferta2224.sbs
 allegro.pl-xbox-series-x-pad-1t.sbs
 allegro.pl-zakupy9999812141.top
 allegro.pl-zimowe-oferty-49814.sbs
-allegro.plkupteraz732185943781.click
 allegro.pll453f0le34k2n.shop
 allegro.plszybkie-zakupy-aukcja230.top
 allegro.pm-oferta639205.cyou
@@ -1166,7 +1162,6 @@ allegro.streammove.cfd
 allegro.swsjws.sbs
 allegro.techcatch.cfd
 allegro.thisnitro.sbs
-allegro.thor-487.sbs
 allegro.transakcja-eu-901329.sbs
 allegro.tree17.cfd
 allegro.uawdd.sbs
@@ -1330,7 +1325,6 @@ allegrolokalnie.lokalna-6747.sbs
 allegrolokalnie.lokalna-7365.top
 allegrolokalnie.lokalna-ofera5982531.top
 allegrolokalnie.lokalna-ofera9123491299.sbs
-allegrolokalnie.lokalna-oferta23761.lol
 allegrolokalnie.lokalna-ofeta16xv0y2j00475.shop
 allegrolokalnie.lokalna-ofeta16xv0y2j70n.shop
 allegrolokalnie.lokalna-ofeta7891987121.sbs
@@ -1400,7 +1394,6 @@ allegrolokalnie.oferta757434.shop
 allegrolokalnie.oferta812738127312873.cfd
 allegrolokalnie.oferta89375.click
 allegrolokalnie.ofeta-905435345.sbs
-allegrolokalnie.ofetr324633.cfd
 allegrolokalnie.offer7939.shop
 allegrolokalnie.offerta.cfd
 allegrolokalnie.offerta.sbs
@@ -1420,13 +1413,11 @@ allegrolokalnie.oreon.sbs
 allegrolokalnie.oswspw.sbs
 allegrolokalnie.owsows.sbs
 allegrolokalnie.p09oferta9374zvs93.rest
-allegrolokalnie.p1.lat
 allegrolokalnie.p13972.top
 allegrolokalnie.pi-4661516.lat
 allegrolokalnie.pi-5126715.lat
 allegrolokalnie.pi-83794874532.click
 allegrolokalnie.pi-8758721.lat
-allegrolokalnie.pi-97214921.cfd
 allegrolokalnie.pi-fte.sbs
 allegrolokalnie.pi-off8585152.lat
 allegrolokalnie.pi-udostepniona83745.lol
@@ -1447,7 +1438,6 @@ allegrolokalnie.pl-3942.lat
 allegrolokalnie.pl-412kk42.cfd
 allegrolokalnie.pl-459876234.lol
 allegrolokalnie.pl-4828489.click
-allegrolokalnie.pl-5272272627lego31213h313644.cfd
 allegrolokalnie.pl-5481314.cfd
 allegrolokalnie.pl-567f786.sbs
 allegrolokalnie.pl-5789127853.sbs
@@ -1480,7 +1470,6 @@ allegrolokalnie.pl-oferta01967044.icu
 allegrolokalnie.pl-oferta05422.sbs
 allegrolokalnie.pl-oferta1962365.cfd
 allegrolokalnie.pl-oferta42304069.top
-allegrolokalnie.pl-oferta43534.sbs
 allegrolokalnie.pl-oferta572838.sbs
 allegrolokalnie.pl-oferta573938.lol
 allegrolokalnie.pl-oferta63059244.top
@@ -1760,6 +1749,7 @@ app.antifraudportal.eu
 app.bonusbrad.digital
 app.bonusclientepremiado.click
 app.bonusclientepremiado.pro
+app.cgd.pt
 app.chatclientepresente.info
 app.chatpresente.click
 app.chatpresente.pro
@@ -1885,7 +1875,6 @@ art-gallery-128.webflow.io
 artehotellima.com
 artp-7dae4.firebaseapp.com
 artp-7dae4.web.app
-aruba-12f5498.ingress-erytho.ewp.live
 aruba-secure.connessione-sicura.online
 arubaspidspa.buzz
 arvigmaii404.weebly.com
@@ -1919,6 +1908,7 @@ asrttyuyty.w3spaces.com
 assault-fire-free-weapons-giveaway.weebly.com
 assenhard.firebaseapp.com
 assetmaplewood.com
+assets.adobe.com
 assets.devdesenvolvimento.com.br
 assist-personal.com
 assistenciapjempresas.digital
@@ -2212,7 +2202,6 @@ bafkreicwazvbviqqdmdsvqy2qph2clc7p6aazl3uphhqibmgwhueuki6sm.ipfs.dweb.link
 bafkreiczrmvy55blrvmwqyip2x4fzw5w4734lubjux2hwj6p4liush35su.ipfs.dweb.link
 bafkreidd7oopsftop6ryfffvda5is4jcdppj524225nunmpncbaliieury.ipfs.dweb.link
 bafkreidjkwidaxur6ellgiangefb2job4ami36fcmjz733ublucuty6scy.ipfs.dweb.link
-bafkreieqwlxcg3fa4evsrfje4wfj2staylce33jvirpl7pebamwfniq2pq.ipfs.dweb.link
 bafkreieqybgmcmbzg3mmazv7zmthh7jb6wbttptn5vrf7gunlm6csplvxq.ipfs.inbrowser.link
 bafkreif2iekwddruoxvupittafrix6a7dns6ywmjqakk7phkudzcmdcroi.ipfs.dweb.link
 bafkreif5ui6nngpbzfm6guhbydjadi3ohxvtpzjuz65qdniaqw3r6mdpo4.ipfs.dweb.link
@@ -2670,7 +2659,6 @@ bradesco.netclientepro.info
 bradesco.netempresarialjuridico.com
 bradesco.netempresasac.info
 bradesco.netempresasatendimento.com
-bradesco.netempresascentraljuridico.com
 bradesco.netempresasvalida.digital
 bradesco.netpjatualiza.com
 bradesco.pj-cliente-juridico.live
@@ -2790,7 +2778,6 @@ brt-cxs.eu.cc
 brt-cxv.eu.cc
 brt-cxz.eu.cc
 brt-eac.eu.cc
-brt-ean.eu.cc
 brt-eas.eu.cc
 brt-eav.eu.cc
 brt-eca.eu.cc
@@ -2858,16 +2845,13 @@ brt-payj.eu.cc
 brt-payk.eu.cc
 brt-paym.eu.cc
 brt-payn.eu.cc
-brt-payw.eu.cc
 brt-payx.eu.cc
 brt-payz.eu.cc
-brt-rca.eu.cc
 brt-rcs.eu.cc
 brt-rct.eu.cc
 brt-rue.eu.cc
 brt-rum.eu.cc
 brt-rur.eu.cc
-brt-rut.eu.cc
 brt-ruv.eu.cc
 brt-ruz.eu.cc
 brt-rva.eu.cc
@@ -2916,7 +2900,6 @@ brt-zsu.eu.cc
 brt-zsx.eu.cc
 brt-zxa.eu.cc
 brt.eeodfr.click
-brt.gyqpxc.buzz
 brt.gzxom.top
 brt.oegmte.help
 brtilt.cfd
@@ -2987,7 +2970,6 @@ btinternet-104270.weeblysite.com
 btinternet.onepage.me
 btinternet1.durablesites.com
 btinternetsddfgfh.weeblysite.com
-btinternetservice-108692.weeblysite.com
 btinternetvoice9583.komi.io
 btinternext.weebly.com
 btinterrrnet.plutio.com
@@ -3389,7 +3371,6 @@ cemessage-automatiquement2024.start.page
 cena161.ru
 cenfotecmemorygame.firebaseapp.com
 cenfotecmemorygame.web.app
-centerforonlineevangelism.org
 centerofmetro.com
 centerpolicy-helps.pages.dev
 central-servicos.paginas.email
@@ -3620,6 +3601,7 @@ cmllog.com
 cmomssc.co
 cmouknirea.firebaseapp.com
 cmouknirea.web.app
+cmp.cws.xfinity.com
 cn.doubleeagle-group.com
 cn83141.tw1.ru
 cnbasprologiusaa.godaddysites.com
@@ -4258,7 +4240,6 @@ defrgtbrve.w3spaces.com
 degen-ai-facilitator.gitbook.io
 degen-wars.gitbook.io
 degodsdigital.web.app
-dehusodm-plaos.com
 deirdremcgovernteams.com
 dekbsk2thsp.typeform.com
 delacerralaw.com
@@ -4437,7 +4418,6 @@ djrvtu.cn
 djtmfc04.eu1.hubspotlinksfree.com
 djwx9k04.eu1.hubspotlinksfree.com
 dk11863340282.activehosted.com
-dk11863350763.activehosted.com
 dk11863356269.activehosted.com
 dkb-information.com
 dkb-sicherheitsabteilung.site44.com
@@ -4534,7 +4514,6 @@ domainsecurityerror.web.app
 domappcheckelnino13.firebaseapp.com
 domappcheckelnino13.web.app
 domappcheckomeg15.firebaseapp.com
-domappcheckomeg16.web.app
 domappcheckomeg17.firebaseapp.com
 domappcheckomeg19.web.app
 domappcheckomeg23.firebaseapp.com
@@ -4750,6 +4729,7 @@ echo2.ftidev.link
 echoela1.wixstudio.io
 eciadalore.firebaseapp.com
 eciadalore.web.app
+eco.sapo.pt
 ecoformacao.com
 ecommerce-build.vercel.app
 economic-poet-b50.notion.site
@@ -4822,6 +4802,7 @@ ee-suspended-account.web.app
 ee-team-6hs1.glide.page
 ee-uk-billingupdate.net
 ee-unlock.web.app
+ee.kobotoolbox.org
 eebroaadbt.plutio.com
 eebroadbandbill.plutio.com
 eebroadbandmobilebtcom.plutio.com
@@ -5046,6 +5027,7 @@ esrickis.firebaseapp.com
 esrickis.web.app
 esspace-lcients.firebaseapp.com
 esspace-lcients.web.app
+estadisticas.neored.com
 estarrcfe2.myportfolio.com
 estatesync-dev-346221.firebaseapp.com
 estatesync-dev-346221.web.app
@@ -5466,7 +5448,6 @@ fm-a064f.firebaseapp.com
 fm-a064f.web.app
 fmbnc-acctservices.firebaseapp.com
 fmbnc-acctservices.web.app
-fmi-cloud.my
 fmntmd.webwave.dev
 fncmpomstles.firebaseapp.com
 fncmpomstles.web.app
@@ -5505,6 +5486,7 @@ forceful-forms-528662.framer.app
 forecobatservicefr.firebaseapp.com
 forecobatservicefr.web.app
 form-filing.com
+form.123formbuilder.com
 form.nativeforms.com
 form.platoforms.com
 form5782289.pro
@@ -5742,7 +5724,6 @@ gamesoftrobo.ghost.io
 gamesphere53.com
 gaming-opera.com
 ganadros.blog
-ganaestanavidadconlaverde.com
 ganheseudinheiroaqui.000webhostapp.com
 ganjaran-ulang-tahun5.hcvx.top
 gaojianwen.000webhostapp.com
@@ -5762,6 +5743,7 @@ gasthof-kolpinghaus.de
 gastric-turquoise-uqpzxsmk.edgeone.dev
 gastroenterologie-erlangen.de
 gate10.server.expressasiatravel.com
+gatekeeperapp.net
 gateway.royal-eng.ps
 gatewaypackersandmovers.com
 gaub-gmbh.de
@@ -7183,7 +7165,6 @@ kossouno-f7043.firebaseapp.com
 kossouno-f7043.web.app
 kotulin.com.pl
 kouiyasqewer.weebly.com
-kouyr.weebly.com
 kq0hgp.webwave.dev
 kqeukhwgpsy.firebaseapp.com
 kqeukhwgpsy.web.app
@@ -7547,7 +7528,6 @@ liveusdesktop.framer.ai
 liveweb-ledge.wixstudio.com
 livewithme-echa.weebly.com
 livledgerlog.framer.media
-livrare.live
 ljabsd.webwave.dev
 ljo1zh.csb.app
 lkdin.io
@@ -7637,6 +7617,7 @@ login.jiazhongwaiyu.com
 login.leaochugui.com
 login.llisec.com
 login.mba554.com
+login.mirakl.net
 login.officecloud24.com
 login.oyinxbeauty.com
 login.pec-aruba.icu
@@ -8596,6 +8577,7 @@ mothersdining.com
 motiontherapeutics.com
 mounjaropromocional.vercel.app
 mountainkhazad.com
+movielocations.de.cool
 moxisyqi.top
 mozarez.firebaseapp.com
 mozarez.web.app
@@ -8606,7 +8588,6 @@ mpgrobalse.firebaseapp.com
 mpgrobalse.web.app
 mpgrobalseq.firebaseapp.com
 mpgrobalseq.web.app
-mpkup.com
 mplimpo-16300.firebaseapp.com
 mplimpo-16300.web.app
 mplobvfr.firebaseapp.com
@@ -9316,7 +9297,6 @@ olx.posthost.top
 olx.postoffer24.top
 olx.postoffer32.top
 olx.postofferz.top
-olx.sassadss.top
 olx.sbbsbssbsbs.sbs
 olx.smart-ofert464723.sbs
 olx.smartzakupy-24.sbs
@@ -9342,6 +9322,7 @@ ondulinelevha.com
 one-d-2-2.uihskjdasd.repl.co
 one-provide.ch
 one-secudoc.myportfolio.com
+one-web.app.link
 onedocx-review.myportfolio.com
 onedrivewqq.a13599834098.workers.dev
 onegonaddown.com
@@ -10682,7 +10663,6 @@ pub-96c79f0345b64cb0b52868ee83d279e0.r2.dev
 pub-970ca05b6be3436ba710a62c4da4c6fe.r2.dev
 pub-97676b7569454112a9b4867692c410db.r2.dev
 pub-97d81164a43d4f2cbd351f99b807b42c.r2.dev
-pub-981be1605111465b9c181d30045c9d73.r2.dev
 pub-9833764d4fcd4049acd41367dd2d5ac5.r2.dev
 pub-98551c6b31a648429ca988d409a5f6e8.r2.dev
 pub-987ffb585ccb40d8a3bf28b43d72382f.r2.dev
@@ -11082,7 +11062,6 @@ qbaznhsjd.komi.io
 qbd.soundestlink.com
 qcnz84ut.paperform.co
 qdheshan.com
-qdhqsd.com
 qdirjj.webwave.dev
 qdnsm-qhy-8cwf-1cw47-02-10-2026-hh.pages.dev
 qefwegthtweqqewrg-qewretyhtrweqw4rs3r.teemill.com
@@ -11641,7 +11620,6 @@ robin-hood.w3spaces.com
 robinhoodlogin.start.page
 robiox.com.gr
 robiox.com.sb
-roblox.com.am
 roblox.com.in
 roblox.com.kz
 roblox.com.ml
@@ -11910,6 +11888,7 @@ secure-site-editor--ceo303.replit.app
 secure-site-editor--osinachifresh55.replit.app
 secure-updatethreeuk.com
 secure-verifynfonline.com
+secure.na2.adobesign.com
 secure.runascape.com-ro.ru
 secure.runascape.com-vc.ru
 secure.runascape.com-vzla.ru
@@ -12179,7 +12158,6 @@ signloginin.de
 signon.auth-verify.com
 sigulemada.web.app
 silly-vacation-679771.framer.app
-silobydesign.cfd
 simofi-der.firebaseapp.com
 simofi-der.web.app
 simplegrovepath.life
@@ -12799,6 +12777,7 @@ t-mobil-28c13.web.app
 t-mobile.govmac.autos
 t-servis.com
 t.salesmatemail.net
+t.yesware.com
 t1m8-jl7-luwjl-gxp-3bd-les.pages.dev
 t2r3fw.cyou
 t3xglm.webwave.dev
@@ -12874,7 +12853,6 @@ tecseil.com.pe
 tedfdfd.pages.dev
 tedious-card-341201.framer.app
 teflcd.webwave.dev
-tejidossenlana.com
 tekdwqgqw.firebaseapp.com
 tekdwqgqw.web.app
 tel-opond.weebly.com
@@ -13408,6 +13386,7 @@ urbancollectionoficial.com
 urgent-careonwheels.com
 urgentverificationlinc.weebly.com
 urhicommfcu.weebly.com
+url.emailprotection.link
 url.in.th
 url338.concontown.com
 urlc-oypn.bolt.host
@@ -13438,6 +13417,7 @@ us-laececdn.wixstudio.com
 us-ledgger-live.framer.media
 us-mettaa-mask_loggin.godaddysites.com
 us.mcyw2.shop
+us14.admin.mailchimp.com
 usaafixsolution.pages.dev
 usaccv-d8f30.web.app
 usaconferencing.com
@@ -13500,7 +13480,6 @@ v0-albumcentauro.vercel.app
 v0-exodus-wallet-app.vercel.app
 v0-ff-advance.vercel.app
 v0-portalsodresantoro.vercel.app
-v0-product-page-with-timer.vercel.app
 v0-superoddth2.vercel.app
 v0-vendas-sodresantoro.vercel.app
 v0wt7q.webwave.dev
@@ -13945,7 +13924,6 @@ webmailaspczit.weebly.com
 webmailboxsecurity.weebly.com
 webmaildodocomau.weebly.com
 webmailit3.serv00.net
-webmailitecalgovn.weebly.com
 webmaillllll.weebly.com
 webmaillthemessaggingsupport.weebly.com
 webmailnetworksolutionspola.weebly.com
@@ -14281,7 +14259,6 @@ xvtcqski.web.app
 xvtry4.webwave.dev
 xx6bfw.casa
 xxudxwo.square.site
-xxvv435.weebly.com
 xxx565xx90-9.weebly.com
 xxxfinitynetmail2.weebly.com
 xyfvvfyy.elementor.cloud
@@ -14466,7 +14443,6 @@ zinsmehrmorketse.net
 ziplink.uk
 zipzoomcasharoo.com
 zitco.ir
-ziukj.com
 zizmibra.weebly.com
 zjda2nhrhy8mrf-pages-dev.translate.goog
 zjlyyg.com
@@ -14628,7 +14604,6 @@ zyyj97.webwave.dev
 ||app.box.com/notes/1979373409553?s=hf0m1q56q7pb2shw1ziynzjxckt1607e^$all
 ||app.box.com/s/x6agocx9zvj049azirk4aw3xrqdedqhl^$all
 ||app.box.com/s/ymr0ltw3hmn8icxebz16gjhcyhqa49w4^$all
-||app.cgd.pt/cdoOBA/login.seam?ref=3f3e1ac2300e91427aa77e420e92d00ad1^$all
 ||app.getbeamer.com/cityoelan5616/en^$all
 ||app.getbeamer.com/product4024/en/your-bill-is-ready^$all
 ||app.hellosign.com/sign/cf0e039dfeeaf5dd4278feebf447b33beebee76a^$all
@@ -14639,9 +14614,6 @@ zyyj97.webwave.dev
 ||app.ramp.com/actions/apply/gAAAAABnygJukm55BwWlfCTEONlt0xKXN6t8UfPwSPnCVKadSBZ9UBe-BnFp58Fu3N31hPe_pAGPi6uatY4AVC_KNNNh-Cy1OFn-bZo1d8nLug07O3CIhbE5hR1veETRSCKE7q-ZwfdZ^$all
 ||app.smartsheet.com/b/publish?EQBCT=4e2263f6ba9a497784989cf4a9b33cbb^$all
 ||artisteer.com/?p=affr&amp;redirect_url=https://cenglish.us/font-awesome/css/hereme/116645/77685r/bWljaGFlbHJpY2UxNkBvcHR1c25ldC5jb20uYXU=&amp;domain=optusnet.com.au^$all
-||assets.adobe.com/id/urn:aaid:sc:US:1ea9aa00-f65b-4909-af0f-a3c223ebcf8f?view=published^$all
-||assets.adobe.com/id/urn:aaid:sc:US:841a1040-27dc-4e9f-a997-9b61ecf95e43?view=published^$all
-||assets.adobe.com/id/urn:aaid:sc:US:d0bcaccd-df07-4372-bac2-114f3a93dc32?view=published^$all
 ||automagazin.rs/sport.php?tip=%22%2F%3E%3Cimg%20src%3D%22https%3A%2F%2Fgoogle.com%2FfnOVzfsDxVZEf.jpg%22%20onerror%3D%22window.location%3DdecodeURIComponent%28atob%28%27Njg3NDc0NzA3MzNhMmYyZjc2Njk2ZjcxNzcyZTczNzA2MTcyNmI2MTczNzM2NTJlNzc2NTYyNzM2OTc0NjU%3D%27%29.replace%28%2F%28..%29%2Fg%2C%20%27%25%241%27%29%29%3B%22%3E^$all
 ||awin1.com/cread.php?awinmid=10178&awinaffid=346289&clickref&p=https://qrco.de/server-side^$all
 ||awscfdns.com/ref=nav_logo^$all
@@ -15974,7 +15946,6 @@ zyyj97.webwave.dev
 ||bit.ly/4foz3A1^$all
 ||bit.ly/4fpfFDT^$all
 ||bit.ly/4fqRR1M^$all
-||bit.ly/4frUlxK^$all
 ||bit.ly/4frog9g^$all
 ||bit.ly/4fs9COv^$all
 ||bit.ly/4fs9IpU^$all
@@ -16357,8 +16328,6 @@ zyyj97.webwave.dev
 ||cli.re/qqMeNR^$all
 ||cli.re/rbXxE2^$all
 ||cloudflare-ipfs.com/ipfs/bafybeieiq7rtn5nzx6kgw2kbh5welivqkaend456i43hyc2hye7oawkt3e^$all
-||cmp.cws.xfinity.com/utility/tracking/tracking/ClickedUrl?targetUrl=https%3A%2F%2Fwww.google.com%2Famp%2Fqrco.de%2FbfRK76?trackingid=vQOJCXl9RVMDL6yiuxPYa&amp;signature=newsletter^$all
-||cmp.cws.xfinity.com/utility/tracking/tracking/ClickedUrl?targetUrl=https://www.google.com/amp/qrco.de/ysdo6hCa8ZfseVYA7X9Ja4yWAy08TYIq^$all
 ||coda.io/d/My-first-Coda-doc_dIhsHJe6iB8/Secured-Document-Shared_suiajCfQ^$all
 ||cognitoforms.com/Agt12/OUTLOOK^$all
 ||cognitoforms.com/Automotive4/HRComplianceSection^$all
@@ -19502,7 +19471,6 @@ zyyj97.webwave.dev
 ||docs.google.com/presentation/d/e/2PACX-1vTM2rO3zNpohVLR_Zf0p7MT2a6Ti3lPZ4svxkZcevxt8cyhGuWLjm6h0QWUNluX3KEcagmDHX5_X5YH/pub?start=false&loop=false&delayms=3000&slide=id.p^$all
 ||docs.google.com/presentation/d/e/2PACX-1vTM2rO3zNpohVLR_Zf0p7MT2a6Ti3lPZ4svxkZcevxt8cyhGuWLjm6h0QWUNluX3KEcagmDHX5_X5YH/pub?start=false&loop=false&delayms=3000&slide=id.p%3E^$all
 ||docs.google.com/presentation/d/e/2PACX-1vTM8MTntt1ITa-SIoym1OaNEwMEyvIAmYXJZoP0tUvSjGoL3j2KqsiqRTmWQ24Znx1yEqOYS1i4V5ij/pub?start=false&amp;loop=false&amp;delayms=3000^$all
-||docs.google.com/presentation/d/e/2PACX-1vTMKxHqhRUp0gZ2_Rxp6JPS8gsGb6PdwV6lUYtSfaUzuCxE9FQIx5qUuRCrsNI5uJCp3z8xXp2JGAm8/pub?start=false&amp;loop=false&amp;delayms=3000^$all
 ||docs.google.com/presentation/d/e/2PACX-1vTMO6wwMnk92ZSV2S-idiImnSk32pO0FsVxTn6HX-wlxfIbo6hEOisIbKSxFrTWsSfTAojsjRNkjO48/pub?start=false&amp;loop=false&amp;delayms=3000&amp;slide=id.g2af038a2896_0_5^$all
 ||docs.google.com/presentation/d/e/2PACX-1vTMZW-w7OEPJ5pMpRTSVTZ4LLGkr3tAB595CefX6eZhUSi49aST4u8Bm1iphjXh3IUB6hvb15rguxqA/pub?start=false&loop=false&delayms=3000^$all
 ||docs.google.com/presentation/d/e/2PACX-1vTMaVeaKa_yTmWYw9tDmGq6Nl5cZwqzc4oKamaqF0BV54UrGI40hVoQdKVviaMh_IVfsKmFeErJeiCh/pub?start=false&amp;loop=false&amp;delayms=3000^$all
@@ -20631,16 +20599,13 @@ zyyj97.webwave.dev
 ||dropbox.com/transfer/AAAAANwSQJCAt79rEWpur8FYuRu_3fxptNNv0rGhmDNqw5wyYf7Igjo^$all
 ||e-igr.com/ABS/index.php?issue=163&limissue=no&page=Authors&AutID=30088%22%2F%3E%3Cimg+src%3D%22https%3A%2F%2Fgoogle.com%2FQRBp9UoROX.jpg%22+onerror%3D%22window.location%3DdecodeURIComponent%28atob%28%27Njg3NDc0NzA3MzNhMmYyZjYyNzg2Njc2NzU2OTY3Njk3NzZiMmU2NzY1NzU3MjcwNzk3MTYzNzE2ZjJlNzE3MDZmNmUyZg%3D%3D%27%29.replace%28%2F%28..%29%2Fg%2C+%27%25%241%27%29%29%3B%22%3E^$all
 ||e.customeriomail.com/e/c/eyJlbWFpbF9pZCI6ImRnVFVfd2tCQUx2WkpyclpKZ0daSU5zT2J4Rm5Lc0kzN09wNE9oND0iLCJocmVmIjoiaHR0cHM6Ly9wbGF5Lmdvb2dsZS5jb20vc3RvcmUvYXBwcy9kZXRhaWxzP2lkPWNvbS5kYXBwZXJsYWJzLk5GTEFsbERheVx1MDAyNnV0bV9jYW1wYWlnbj1OZXcrVXNlcitXZWxjb21lK0RyaXArUHJvZ3JhbVx1MDAyNnV0bV9jb250ZW50PUVtYWlsMSstK2ErJTNBK1dlbGNvbWUrRW1haWwrYW5kK0ZUVUVcdTAwMjZ1dG1fbWVkaXVtPWVtYWlsX2FjdGlvblx1MDAyNnV0bV9zb3VyY2U9Y3VzdG9tZXIuaW8iLCJpbnRlcm5hbCI6ImQ0ZmYwOTE1Y2ExZmJiZDkyNiIsImxpbmtfaWQiOjkyMH0/7a03362c9b23ccfdc29ddffcb076f1fd3fd494d812abe0cb59963068920a1c81^$all
-||eco.sapo.pt/2025/11/17/hoje-nas-noticias-novobanco-vistos-gold-e-outsourcing/^$all
 ||edcom.fr/amp/29559-vente-flash-le-samsung-galaxy-s7-edge-a-prix-reduit-chez-orange.html^$all
-||ee.kobotoolbox.org/x/hxH6ATAu^$all
 ||emaze.me/espace-postalecb.bp^$all
 ||embeds.beehiiv.com/f263a1e0-c8d0-4f0b-b75b-cacfcb7414c8^$all
 ||encurtador.dev/redirecionamento/HYPE-AGGIORNAMENTO-APP^$all
 ||encurtador.dev/redirecionamento/aggiorna-hype^$all
 ||encurtador.dev/redirecionamento/hype-aggiorna-web^$all
 ||encurtador.dev/redirecionamento/sella-app^$all
-||estadisticas.neored.com/t/43431940/1624857538/56733586/0/109770/?x=022e1138^$all
 ||eu.jotform.com/app/250243608500345^$all
 ||eu.jotform.com/app/250341926046352^$all
 ||eu.jotform.com/app/250494901531353^$all
@@ -21055,9 +21020,6 @@ zyyj97.webwave.dev
 ||flowcode.com/page/vvoice^$all
 ||flowcode.com/page/yyfd87^$all
 ||form-builder-en.pifyapp.com/files/202506/en7XGu202507080331160.html^$all
-||form.123formbuilder.com/5671470^$all
-||form.123formbuilder.com/6236576/para-sms-formulario-de-autorizacion-envio-clave-ivr^$all
-||form.123formbuilder.com/6613699/brunobackgroundcheck^$all
 ||form.asana.com/?d=1208255323046871&k=ieYNwTjCTIePCBXeouFw0g^$all
 ||form.jotform.com/251183300717348^$all
 ||form.jotform.com/251234674174154^$all
@@ -21244,10 +21206,6 @@ zyyj97.webwave.dev
 ||framer.com/edit?framerSiteId=60ad3215d72069c08972a23eeddc9245adda73d31c522e496fdf2a86186f553f&source=adaptable-strategy-101319.framer.app&features=%7B%22editorBarDisableFrameAncestorsSecurity%22:false,%22onPageLocalizationSupport%22:false,%22onPageMoveTool%22:false%7D&loadStart=1764576903933^$all
 ||framer.com/edit?framerSiteId=dc07a4cc5ca73ce53529e9d8005723618e50ad58377212ba44634d0b9c66ed7b&source=spicy-convention-943346.framer.app&features=%7B%22editorBarDisableFrameAncestorsSecurity%22:false,%22onPageLocalizationSupport%22:false,%22onPageMoveTool%22:false%7D&loadStart=1766155118613^$all
 ||france-sire.com/videocourses.php/article-lessentiel-46050-deces_de_lilian_franzel.php?date=%22%2F%3E%3Cimg%20src%3D%22https%3A%2F%2Fgoogle.com%2FYsWOQmSaW4tWM.jpg%22%20onerror%3D%22window.location%3DdecodeURIComponent%28atob%28%27Njg3NDc0NzA3MzNhMmYyZjYxNmY2NTc5Njc2Yjc3NjM2NjdhNzI3MTJlMzAzMjMxMzEzMTMwNjYzNjJkMzUzMTM0MzYyZDM0NjE2NDM3MmQ2MTYyNjYzMDJkNjIzOTMxNjE2NDY2Mzg2NDM1NjY2NjMzMmU2MzZjNjk2MzZiMmY2MTYyMzczNTMzMzgzMTMzMmQzNjM1NjIzODJkMzQzOTM3MzAyZDM5Mzk2NDM0MmQ2MjMyNjIzMjYxNjI2MzMyMzEzMjY1MzYyZTcwNjg3MA%3D%3D%27%29.replace%28%2F%28..%29%2Fg%2C%20%27%25%241%27%29%29%3B%22%3E^$all
-||gatekeeperapp.net/gatekeeper/https%3A%2F%2Fipb.link%2Fliyamgheddara^$all
-||gatekeeperapp.net/gatekeeper/https%3A%2F%2Fristek.link%2Fledgerupdate^$all
-||gatekeeperapp.net/gatekeeper/https%3A%2F%2Fristek.link%2Fspotigamba^$all
-||gatekeeperapp.net/gatekeeper/https%3A%2F%2Fs.free.fr%2F64BMQvmK^$all
 ||gem.godaddy.com/signups/activate/MS0tRlBwSkZ2Sy9sZkRJTWJqWnEyZDZyMzVPanArRS9rNGIraUg4LzBwOGxNeWdETkNibERzdDROMGgzQXFNNzRCSWlDTEx0U3M9LS1lNmlUVXRoRzhMa1haVndtLS1SMzhFcmdkbHlRRzI5U21nNXBsZlRBPT0=?signup=6818166^$all
 ||gem.godaddy.com/signups/activate/MS0tU1hJVVJ5QTQ3R1R3R0F5OVVNWE9FZDhDT1BkNlRUOVVSSEh5bUtveU1NdTd0UDBoRjJkZGMwWkNYZW5ocWk3Q1FkNjFhRzlyejlTSzdROHQ4dz09LS0vSThRYnpwL2pIVlVLQ2tyLS11U0l5UVkxRW1tQnZWVGcyK04zelpBPT0=?signup=6898016^$all
 ||genspark.ai/api/files/s/R6qWh9MT^$all
@@ -25103,7 +25061,6 @@ zyyj97.webwave.dev
 ||lnkd.in/eyACrqZg^$all
 ||lnkd.in/gGdeKNQk^$all
 ||lnkd.in/gaC_dTuj^$all
-||login.mirakl.net/authorize?response_type=code&amp;client_id=UNPB4KbSz10ZExFyRsNQ6JHbKBeW94nq&amp;scope=openid%20email&amp;state=https://dotzbr-dev.mirakl.net/login/oauth2/code/connect?prompt%3Dnone%7Cnone&amp;redirect_uri=https://redirect.mirakl.net&amp;nonce=AvQ437vcn8wsH_H2dtyzYM1kz9uPHOpReXgpOTCK9xo&amp;audience=platform&amp;client_hostname=dotzbr-dev.mirakl.net&amp;client_logo_url=https://dotzbr-dev.mirakl.net/media/authentication-logo&amp;connection=connect&amp;origin=dotzbr-dev.mirakl.net&amp;prompt=none^$all
 ||lookerstudio.google.com/reporting/399c9acc-c19a-4c46-9646-557c2a866dc7?s=o9S74St99oQ^$all
 ||lookerstudio.google.com/reporting/399c9acc-c19a-4c46-9646-557c2a866dc7?s=o9S74St99oQ%20Trace%20Complete^$all
 ||lookerstudio.google.com/reporting/498c2a78-4d00-4453-b6d2-2d533c06d733/page/p_4gb3na7ypd?s=sXO9m14xiEM^$all
@@ -25193,8 +25150,6 @@ zyyj97.webwave.dev
 ||mmm.page/broadbadbt/bt^$all
 ||mmm.page/broadbandmail/bt-home^$all
 ||moneyfusion.net/login?tab=signin&verified=failed^$all
-||movielocations.de.cool/err/error.php^$all
-||movielocations.de.cool/index.php?action=%22%2F%3E%3Cimg%20src%3D%22https%3A%2F%2Fgoogle.com%2FB2dIODBoaSsIE.jpg%22%20onerror%3D%22window.location%3DdecodeURIComponent%28atob%28%27Njg3NDc0NzA3MzNhMmYyZjc4NmU2ZDZhNzM2NDY2NjU3MTZhMmU3MzcwNjE3MjZiNjE3MzczNjUyZTcxNzA2ZjZl%27%29.replace%28%2F%28..%29%2Fg%2C%20%27%25%241%27%29%29%3B%22%3E^$all
 ||msha.ke/bdithed^$all
 ||mssg.me/globaluniversaltime^$all
 ||myao.adocean.pl/adredir/id=GMyQRh30N5hlTscy1fL1sDVzH9T9pa8rwhkhv3KlAHT.E7/url=/academiqwriters.com/r/^$all
@@ -26318,7 +26273,6 @@ zyyj97.webwave.dev
 ||odesli.co/sd2h3bhw262gm^$all
 ||odesli.co/w2kd6qpxtcq9k1111111111111111^$all
 ||odesli.co/zss55kmr4h5pv^$all
-||one-web.app.link/e/facebook^$all
 ||onedrive.live.com/download?cid=936F66742226EAF0&resid=936F66742226EAF0%21105&authkey=AITnwNmVUumu2oo^$all
 ||onedrive.live.com/view.aspx?resid=39C3C6D16A018155%21117&authkey=!AB1IELDl8un6BaQ^$all
 ||onedrive.live.com/view.aspx?resid=E6F70918BA479A93%218878&authkey=!AIF27s2lLJ-IFXE^$all
@@ -35198,7 +35152,6 @@ zyyj97.webwave.dev
 ||script.google.com/macros/s/AKfycbzl17WfGWVE5El1E6U2byHPsT-FNUtOEBdiv19QZ0tKtQWfJ2VwHTwDbyaFgoxUdZ1B/exec^$all
 ||script.google.com/macros/s/AKfycbznF9i9mngvRdD9nAIsC3wEeD2H0kV0sSTD51w6a0JbWP9lwLT6F0iAJlHEJWCe0-EdhA/exec^$all
 ||script.google.com/macros/s/AKfycbzz1Vy38w7iKLykuVQXzu-q2HRqLkKKDBFjZhn_XqfRazXFvna0s9FEMsV2pCiTGb6tdQ/exec^$all
-||secure.na2.adobesign.com/public/esign?tsid=CBFCIBAACBSCTBABDUAAABACAABAA-2YmrUKNEBKjOZM6BqB6vovEnECIOl3dmdi57YID3JJJFTbIzpir0o2mXwGWWI9Y2fg4SJx93rSVcloZnd7Jftx7xfOOvAN7DiHQZIGPiP6IHfBBG41UxF1rrB5rdBxi&^$all
 ||secureaccountview.com/BFWeb/clients/creditsuisse/index^$all
 ||share.google/28XMNPGXkIfaBhojU^$all
 ||share.google/590HErrhdKzUkUarK^$all
@@ -36939,7 +36892,6 @@ zyyj97.webwave.dev
 ||t.me/s/E_tiktoke_commerce^$all
 ||t.me/skbeat001^$all
 ||t.me/usainternalrevenueservices^$all
-||t.yesware.com/tt/54b9d1376c0008e1883b6c1cc38a480537b06a5d/6dd98dcc6973ff609d79b6b3531e6fad/c3b74405c1665579e7398f00dbf4a7b6/fenden.de/web000/Monthly_statement_2025.8.msi^$all
 ||taap.it/PI8j7TT^$all
 ||takipcigir.com/login^$all
 ||tap.bio/@Service__Update^$all
@@ -37335,11 +37287,6 @@ zyyj97.webwave.dev
 ||u.to/O0vcIA^$all
 ||unbouncepages.com/06d359d4-9054-4f2d-9e7b-e3b9326292b1/^$all
 ||uploads.strikinglycdn.com/files/3b3d9518-0099-4eb2-809f-d045a111a550/reglement_tombola_Domaine_du_Port2.0.pdf?t=1704638177&amp;id=4091046^$all
-||url.emailprotection.link/?bKAM9UHjMSh5blapiJvesYMAiWl7CuRw5dULTjH0XqEBIhPBPVyN1fjNa8R76AucJ8s0tF1acBJ9DCuDqx49nYwbyZpKlMNR-QygwVujHvzBJP8arI9swZNXtKY6HKfNx^$all
-||url.emailprotection.link/?bVHKhgXw9or_PK8W1-W65us3TW_-ZIBP0PNBa7BX7VNKjAJv5A5Q_DP4l3z4SR2iiOje9xRigUlv1BqouVh6_gjq-7StK_aYQwNRmE5H8Vugt_0eFm5LQkPI6FSBYX3RIDXIfKnMSP-6fTrnvNFHMypWU1LcDFxBIoBPF6rRFS8Q~^$all
-||url.emailprotection.link/?bgV5zRf92Yx_FQqocKFU8qSasBgh4qpmR5wR_ucdyE3cER-dOZt6igMd6nBw3yP4gDN7CceGoIj9IuwDAevoLaMHTRO5AF2EmGfWg7KxmW5BioZvxxV_M-UC2etOzh9NodYDyUDqhGcjOQw-V1zzAjFg0i_EV0vtr9D5KMcRdc35_zONpJCWAGouuv8XmlSaAGsTvqyyh5Ntxivg8QVEQPcL9v_orASYn05l2spW8DsUg-hPWP6DSOcjclxmc9U4p^$all
-||url.emailprotection.link/?bmtorW9A1syZL3r7NxKofg9zQDY-QwiHVpG0ZM8ihy1zZgCyZILkbzavXzs0mBFpuDOzH_YWvGegUXs9lGXSXTrqsATi47-Ufy9sRuG226kNi_hIJE8AIleABISH9K_OrZGBpfjnKy_nSDrw4SAZ4lWq8F9R0GEirUkqb39v421GnSHyucL1gEtvKmiGFmMJosGXA7HJquf-ec0N5Crw9qmfN0BPx0XuL0hZ6cU0auNGGzIMdztQ0mT2kh_YU_21l4ICQN1i_Ul2p754WZj1nDmmtEltOtGIcddZDAdbwXMbjRm-L8c7ntq_GjmoqGGP_MD0swA5tlKznv0cq1-AZUWeGtB4So_2Eld9VBxcxCWEEvkh5sbJZaXalhHHdUSR3-V9z8ueHpQ-i9vzGt38gRJwIawGFYQJ5yL51uCKU5eQ95wa2rXKEKCF11-iPnUekodIejajvMgSUOTRj6T5v_TgyUYIyX9Cd28gshr_HyQ8rPwZnChSbZSWbQOPAiv3Z^$all
-||url.emailprotection.link/?bq1E3Kg8ouJP79DeG4W2Pr6w64Db4KkdnaV_ya6hsO6VqTZHX2CxkqrPdKTALc3uFegn-mcWoxvweByRS3clqIg~~^$all
 ||urlscan.io/result/019a2127-5a78-748a-819a-1d09548a1b8e/^$all
 ||urlscan.io/result/d20ea0a6-903f-46c2-9377-ac533812b1ad/^$all
 ||urlz.fr/jsDi^$all
@@ -37547,7 +37494,6 @@ zyyj97.webwave.dev
 ||us13.campaign-archive.com/?u=e77bceebd4a48f1aa42613d57&id=96e684cf15^$all
 ||us13.campaign-archive.com/?u=f02fd7f75e6c28e604e3cc414&id=d8a2d992fe^$all
 ||us13.campaign-archive.com/?u=f7e1033decc557582a3c1627d&id=596846f9f6^$all
-||us14.admin.mailchimp.com/lists/surveys/view?survey_id=1296^$all
 ||us14.campaign-archive.com/?e=ee52385c2b&u=ab6870ad189c442981102e831&id=411cd5e7c5^$all
 ||us14.campaign-archive.com/?u=02e1979e872cea105e5c4a292&id=2083f3d01f^$all
 ||us14.campaign-archive.com/?u=08def94099fbdde3b2e96e593&id=ac8ac329b1^$all

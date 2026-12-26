@@ -145,17 +145,20 @@ function hasMatchingScriptlets(host, ancestorHost = "") {
 
 function buildDomainIndex(rules) {
   const exact = new Map();
+  const entity = new Map();
   const wildcard = [];
+  const addIndexed = (map, domain, index) => {
+    if (!map.has(domain)) map.set(domain, []);
+    map.get(domain).push(index);
+  };
   rules.forEach((rule, index) => {
     for (const domain of rule.domains || []) {
-      if (domain === "*" || domain.endsWith(".*") || domain.endsWith(">>") || (domain.startsWith("/") && domain.endsWith("/"))) wildcard.push([domain, index]);
-      else {
-        if (!exact.has(domain)) exact.set(domain, []);
-        exact.get(domain).push(index);
-      }
+      if (domain.endsWith(".*")) addIndexed(entity, domain.slice(0, -2), index);
+      else if (domain === "*" || domain.endsWith(">>") || (domain.startsWith("/") && domain.endsWith("/"))) wildcard.push([domain, index]);
+      else addIndexed(exact, domain, index);
     }
   });
-  return { exact, wildcard, rules, cache: new Map() };
+  return { exact, entity, wildcard, rules, cache: new Map() };
 }
 
 function indexedMatches(index, host, ancestorHost = "") {
@@ -167,6 +170,11 @@ function indexedMatches(index, host, ancestorHost = "") {
   for (let i = 0; i < labels.length - 1; i += 1) {
     const candidate = labels.slice(i).join(".");
     for (const ruleIndex of index.exact.get(candidate) || []) found.add(ruleIndex);
+  }
+  const entityLabels = entityHost(host).split(".");
+  for (let i = 0; i < entityLabels.length; i += 1) {
+    const candidate = entityLabels.slice(i).join(".");
+    for (const ruleIndex of index.entity.get(candidate) || []) found.add(ruleIndex);
   }
   for (const [domain, ruleIndex] of index.wildcard) {
     if (hostMatches(host, domain, ancestorHost)) found.add(ruleIndex);

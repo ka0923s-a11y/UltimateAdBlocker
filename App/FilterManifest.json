@@ -1,26 +1,26 @@
 {
   "advanced": {
-    "bytes": 6714544,
-    "cspRules": 120,
-    "cssRules": 6169,
+    "bytes": 6293143,
+    "cspRules": 119,
+    "cssRules": 6168,
     "headerBlockRules": 53,
     "inlineRules": 411,
     "methodBlockRules": 32,
     "navigationBlockRules": 242,
-    "networkBlockRules": 1674,
+    "networkBlockRules": 1672,
     "permissionRules": 9,
-    "proceduralRules": 7917,
-    "removeparamRules": 265,
-    "replaceRules": 78,
-    "rules": 42622,
-    "scriptletRules": 25395,
+    "proceduralRules": 7899,
+    "removeparamRules": 274,
+    "replaceRules": 75,
+    "rules": 42547,
+    "scriptletRules": 25336,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17427279,
-      "rules": 111864,
+      "bytes": 17441849,
+      "rules": 112021,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -47,8 +47,8 @@
       ]
     },
     "Annoyances": {
-      "bytes": 15087983,
-      "rules": 63158,
+      "bytes": 14954586,
+      "rules": 62785,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -61,8 +61,8 @@
       ]
     },
     "Cosmetic": {
-      "bytes": 9267740,
-      "rules": 37982,
+      "bytes": 9215317,
+      "rules": 37830,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -90,8 +90,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 15515901,
-      "rules": 140819,
+      "bytes": 15516413,
+      "rules": 140824,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -102,8 +102,8 @@
       ]
     },
     "PrivacyPlus": {
-      "bytes": 15656149,
-      "rules": 147752,
+      "bytes": 15669319,
+      "rules": 147879,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -116,8 +116,8 @@
       ]
     },
     "Security": {
-      "bytes": 8638110,
-      "rules": 66572,
+      "bytes": 8622051,
+      "rules": 66489,
       "sources": [
         "phishing-filter.txt",
         "adguard-base.txt",
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-26T14:08:17+00:00",
+  "generatedAt": "2026-12-26T22:19:23+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "ab8c301f2cc77caea7ebc3518ae0cda6e50cc113783cd37465d5c8f558ca7053"
+  "rulesVersion": "135be766e952b7e11e7e07521d0c78b965216795178216f15c84a8d9fde2d5d2"
 }

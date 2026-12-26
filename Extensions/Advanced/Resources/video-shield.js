@@ -45,12 +45,11 @@
     return pageHost();
   }
 
-  function removeparamException(host) {
+  function removeparamLegacyException(host) {
     return (removeparamRules.exceptions || []).some((domain) => simpleHostMatches(host, domain));
   }
 
   function removeparamNames(host) {
-    if (removeparamException(host)) return new Set();
     const names = new Set(removeparamRules.global || []);
     for (const site of removeparamRules.sites || []) {
       if (simpleHostMatches(host, site.domain)) {
@@ -89,29 +88,54 @@
     return targetRegex.test(url.href);
   }
 
-  function stripRegexRemoveparams(url, kind) {
-    if (!url.search || removeparamException(url.hostname.toLowerCase().replace(/\.$/, ""))) return false;
+  function matchingRemoveparamExceptions(url, kind) {
+    return (removeparamRules.exceptionEntries || []).filter((entry) => removeparamRegexRuleMatches(entry, url, kind));
+  }
+
+  function removeparamValueExcepted(exceptions, key, value) {
+    if (!exceptions.length) return false;
+    const text = key + "=" + value;
+    return exceptions.some((entry) => {
+      if (entry.bare) return true;
+      const regex = compiledRemoveparamRegex(entry);
+      if (!regex) return false;
+      regex.lastIndex = 0;
+      return regex.test(text);
+    });
+  }
+
+  function stripRemoveparams(url, kind, names) {
+    if (!url.search) return false;
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    const exceptions = matchingRemoveparamExceptions(url, kind);
+    if (removeparamLegacyException(host) || exceptions.some((entry) => entry.bare)) return false;
     const entries = (removeparamRules.regex || []).filter((entry) => removeparamRegexRuleMatches(entry, url, kind));
-    if (!entries.length) return false;
+    if (!entries.length && !names.size) return false;
     const rawQuery = url.search.slice(1);
     if (!rawQuery) return false;
     let changed = false;
-    let pairs = rawQuery.split("&");
-    for (const entry of entries) {
-      const regex = compiledRemoveparamRegex(entry);
-      if (!regex) continue;
-      pairs = pairs.filter((pair) => {
-        const equals = pair.indexOf("=");
-        const key = equals < 0 ? pair : pair.slice(0, equals);
-        const rawValue = equals < 0 ? "" : pair.slice(equals + 1);
-        let value = rawValue;
-        try { value = decodeURIComponent(rawValue); } catch (_) {}
-        regex.lastIndex = 0;
-        const remove = regex.test(key + "=" + value);
-        if (remove) changed = true;
-        return !remove;
-      });
-    }
+    const pairs = rawQuery.split("&").filter((pair) => {
+      const equals = pair.indexOf("=");
+      const key = equals < 0 ? pair : pair.slice(0, equals);
+      const rawValue = equals < 0 ? "" : pair.slice(equals + 1);
+      let value = rawValue;
+      try { value = decodeURIComponent(rawValue); } catch (_) {}
+      let remove = names.has(key);
+      if (!remove) {
+        for (const entry of entries) {
+          const regex = compiledRemoveparamRegex(entry);
+          if (!regex) continue;
+          regex.lastIndex = 0;
+          if (regex.test(key + "=" + value)) {
+            remove = true;
+            break;
+          }
+        }
+      }
+      if (remove && removeparamValueExcepted(exceptions, key, value)) remove = false;
+      if (remove) changed = true;
+      return !remove;
+    });
     if (!changed) return false;
     url.search = pairs.length ? "?" + pairs.join("&") : "";
     return true;
@@ -127,12 +151,7 @@
     if (!/^https?:$/.test(url.protocol)) return null;
     const host = url.hostname.toLowerCase().replace(/\.$/, "");
     const names = removeparamNames(host);
-    if (names.size && url.search) {
-      for (const key of [...url.searchParams.keys()]) {
-        if (names.has(key)) url.searchParams.delete(key);
-      }
-    }
-    stripRegexRemoveparams(url, kind);
+    stripRemoveparams(url, kind, names);
     return url.href;
   }
 
