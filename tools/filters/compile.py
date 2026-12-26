@@ -1672,24 +1672,122 @@ def compile_advanced_surrogates(cache: Path, list_order: list[str] | None = None
 
 
 def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = None) -> dict:
-    """Compile the simple subset of uBO `$removeparam` rules.
+    """Compile uBO `$removeparam` rules for the Advanced extension.
 
-    Safari cannot rewrite every request before it is sent. The Advanced extension
-    removes tracking parameters at document_start, before link/form/window
-    navigation, and in MAIN-world fetch/XHR/beacon/worker/script/image/media/
-    frame request paths it controls. Only simple global/host-scoped parameter
-    names are exported; regex-valued and resource-specific cases remain
-    unsupported rather than risking broken URLs.
+    Simple global/host rules use compact name lists. Regex values, path-scoped
+    targets, type/party constraints, and initiating-site scopes are exported as
+    scoped entries because they include several video/SSAI tracking rules that
+    would otherwise be dropped.
     """
     global_params: set[str] = set()
     site_params: dict[str, set[str]] = defaultdict(set)
+    regex_params: list[dict] = []
+    regex_seen: set[tuple] = set()
     exception_hosts: set[str] = set()
     ordered = [cache / name for name in (list_order or [])]
     ordered += sorted(path for path in cache.glob("*.txt") if path not in ordered)
     paths = ordered + [ROOT / "filters/ultimateblocker.txt"]
-    type_names = set(TYPE_MAP) | {"xmlhttprequest", "doc", "document", "css", "frame"}
     host_pattern = re.compile(r"^\|\|([a-z0-9.*-]+)\^$", re.I)
     exception_host_pattern = re.compile(r"^\|\|([a-z0-9.*-]+)(?:[\^/]|$)", re.I)
+    type_alias = {
+        "script": "script", "xhr": "fetch", "xmlhttprequest": "fetch", "fetch": "fetch",
+        "doc": "document", "document": "document", "popup": "document", "popunder": "document",
+        "image": "image", "media": "media", "css": "style", "stylesheet": "style",
+        "frame": "subdocument", "subdocument": "subdocument", "ping": "ping", "beacon": "ping",
+        "websocket": "websocket", "eventsource": "eventsource", "object": "object",
+        "object_subrequest": "object", "other": "eventsource",
+    }
+
+    def parse_scope(parts: list[str]) -> dict | None:
+        kinds: set[str] = set()
+        domains: list[str] = []
+        not_domains: list[str] = []
+        to_values: list[str] = []
+        party = None
+        first_keys = {part.split("=", 1)[0].lower().lstrip("~") for part in parts}
+        for part in parts:
+            lower = part.lower()
+            key = lower.split("=", 1)[0]
+            bare_key = key.lstrip("~")
+            negated_option = key.startswith("~")
+            if bare_key in type_alias:
+                if negated_option:
+                    return None
+                kinds.add(type_alias[bare_key])
+                continue
+            if bare_key == "all":
+                continue
+            if bare_key == "method":
+                # Method-scoped query stripping is uncommon and the runtime does
+                # not know the method in every URL-cleaning path.
+                return None
+            if "=" not in part:
+                if lower in ("third-party", "3p"):
+                    party = "third"
+                elif lower in ("~third-party", "~3p", "first-party", "1p"):
+                    party = "first"
+                elif lower in ("~first-party", "~1p"):
+                    party = "third"
+                continue
+            if bare_key in ("domain", "from"):
+                for domain in part.split("=", 1)[1].split("|"):
+                    domain = domain.strip()
+                    if not domain:
+                        continue
+                    if domain.lstrip("~").startswith("/") and domain.lstrip("~").endswith("/"):
+                        return None
+                    if domain.startswith("~"):
+                        not_domains.append(normalize_domain(domain[1:]))
+                    else:
+                        domains.append(normalize_domain(domain))
+            elif bare_key == "to":
+                for target in part.split("=", 1)[1].split("|"):
+                    target = target.strip()
+                    if not target:
+                        continue
+                    if target.startswith("~"):
+                        return None
+                    to_values.append(normalize_domain(target))
+        return {
+            "domains": sorted(set(domains)),
+            "notDomains": sorted(set(not_domains)),
+            "to": sorted(set(to_values)),
+            "party": combine_party_requirements(party, first_keys),
+            "types": sorted(kinds),
+        }
+
+    def append_scoped(body: str, flags: str, pattern: str, parts: list[str]) -> bool:
+        scope = parse_scope(parts)
+        if scope is None:
+            return False
+        try:
+            target_regex = pattern_to_javascript_regex(pattern.strip() or "*")
+        except Skip:
+            return False
+        host_match = re.match(r"^\|\|([a-z0-9.*-]+)(?=[/\^]|$)", pattern.strip(), re.I)
+        target_host = normalize_domain(host_match.group(1)) if host_match and ( "*" not in host_match.group(1) or host_match.group(1).endswith(".*") ) else ""
+        match_case = any(part.lower() == "match-case" for part in parts)
+        key = (
+            body, flags, target_regex, match_case, tuple(scope["domains"]), tuple(scope["notDomains"]),
+            tuple(scope["to"]), tuple(scope["types"]), scope["party"],
+        )
+        if key in regex_seen:
+            return True
+        regex_seen.add(key)
+        regex_params.append({
+            "pattern": body,
+            "flags": flags,
+            "target": target_regex,
+            "targetHost": target_host,
+            "matchCase": match_case,
+            "domains": scope["domains"],
+            "notDomains": scope["notDomains"],
+            "to": scope["to"],
+            "party": scope["party"],
+            "types": scope["types"],
+        })
+        return True
+
     for path in paths:
         if not path.exists():
             continue
@@ -1704,57 +1802,56 @@ def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = No
             bare_exception = any(part.lower() == "removeparam" for part in parts)
             if not removeparam and not bare_exception:
                 continue
-            if removeparam.startswith("/") or "=" in removeparam or "*" in removeparam:
-                continue
-            names = {part.lower() for part in parts}
-            first = {part.split("=", 1)[0].lower().lstrip("~") for part in parts}
-            typed = (first & type_names) - {"doc", "document", "all"}
-            if typed and not ({"doc", "document", "all"} & first):
-                continue
             host_match = host_pattern.match(pattern.strip())
             if line.startswith("@@"):
                 exception_host_match = host_match or exception_host_pattern.match(pattern.strip())
                 if exception_host_match:
                     exception_hosts.add(normalize_domain(exception_host_match.group(1)))
                 continue
+
+            regex_value = re.fullmatch(r"/(.+)/([a-z]*)", removeparam, re.I | re.S)
+            if regex_value:
+                body, flags = regex_value.group(1), regex_value.group(2).lower()
+                if flags not in ("", "i") or body.startswith("~"):
+                    continue
+                try:
+                    re.compile(body, re.I if "i" in flags else 0)
+                except re.error:
+                    continue
+                append_scoped(body, flags, pattern, parts)
+                continue
+            if removeparam.startswith("/") or "=" in removeparam or "*" in removeparam:
+                continue
             param = removeparam
             if not re.fullmatch(r"[A-Za-z0-9_%-]{1,80}", param):
                 continue
-            # `$to` scopes the destination URL itself for document-visible
-            # removeparam rules. Treating those rules as global is dangerous:
-            # upstream lists use names as generic as `s` only for Twitter/X.
-            to_values: list[str] = []
-            negative_to = False
-            for part in parts:
-                if not part.lower().startswith("to="):
-                    continue
-                for target in part.split("=", 1)[1].split("|"):
-                    target = target.strip()
-                    if not target:
-                        continue
-                    if target.startswith("~"):
-                        negative_to = True
-                    else:
-                        to_values.append(normalize_domain(target))
-            if negative_to or "from" in first or "domain" in first:
+
+            scope = parse_scope(parts)
+            if scope is None:
                 continue
-            if not pattern.strip():
-                if to_values:
-                    for target in to_values:
+            # Keep the frequent global and host-only cases compact. Everything
+            # with a path, type, party, or initiating-domain constraint remains
+            # available through the scoped runtime representation instead of
+            # being dropped or incorrectly globalized.
+            if not pattern.strip() and not scope["domains"] and not scope["notDomains"] and not scope["party"] and not scope["types"]:
+                if scope["to"]:
+                    for target in scope["to"]:
                         site_params[target].add(param)
                 else:
                     global_params.add(param)
-            elif host_match:
+            elif host_match and not scope["domains"] and not scope["notDomains"] and not scope["to"] and not scope["party"] and not scope["types"]:
                 site_params[normalize_domain(host_match.group(1))].add(param)
+            else:
+                append_scoped("^" + re.escape(param) + "=", "", pattern, parts)
     return {
         "global": sorted(global_params),
         "sites": [
             {"domain": domain, "params": sorted(params)}
             for domain, params in sorted(site_params.items()) if params
         ],
+        "regex": regex_params,
         "exceptions": sorted(exception_hosts),
     }
-
 
 
 def combine_party_requirements(weak_party: str | None, first: set[str]) -> str | None:
@@ -3666,7 +3763,7 @@ def main() -> int:
         resource: [name, args]
         for resource, (name, args) in sorted(SURROGATE_REDIRECTS.items())
     }
-    removeparam_count = len(removeparams["global"]) + sum(len(site["params"]) for site in removeparams["sites"])
+    removeparam_count = len(removeparams["global"]) + sum(len(site["params"]) for site in removeparams["sites"]) + len(removeparams.get("regex", []))
     urlskip_count = len(urlskips["entries"])
     uritransform_count = len(uritransforms["entries"])
     replace_count = len(replaces["entries"])

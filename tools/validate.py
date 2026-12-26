@@ -183,8 +183,22 @@ if not isinstance(advanced_url_rules,dict):
  err('advanced-removeparam-rules.js: bad structure')
 else:
  required_sections=['urlskip','uritransform','replace','methodBlock','csp','headerBlock','permissions','navigationBlock','networkBlock']
- if not isinstance(advanced_url_rules.get('global'),list) or not isinstance(advanced_url_rules.get('sites'),list):
+ if not isinstance(advanced_url_rules.get('global'),list) or not isinstance(advanced_url_rules.get('sites'),list) or not isinstance(advanced_url_rules.get('regex'),list):
   err('advanced-removeparam-rules.js: bad removeparam structure')
+ else:
+  for i,entry in enumerate(advanced_url_rules['regex']):
+   if not isinstance(entry,dict) or not isinstance(entry.get('pattern'),str) or not isinstance(entry.get('target'),str):
+    err(f'advanced-removeparam-rules.js: bad regex entry {i}')
+    break
+   try:
+    re.compile(entry['pattern'])
+    re.compile(entry['target'])
+   except re.error:
+    err(f'advanced-removeparam-rules.js: invalid regex entry {i}')
+    break
+   if any(not isinstance(entry.get(key),list) for key in ('domains','notDomains','to','types')) or not isinstance(entry.get('targetHost'),str):
+    err(f'advanced-removeparam-rules.js: bad regex scope {i}')
+    break
  for section in required_sections:
   value=advanced_url_rules.get(section)
   if not isinstance(value,dict) or not isinstance(value.get('entries'),list):
@@ -197,7 +211,7 @@ else:
  surrogate_redirects=advanced_url_rules.get('surrogateRedirects')
  if not isinstance(surrogate_redirects,dict) or not surrogate_redirects or any(not isinstance(value,list) or len(value)!=2 or not isinstance(value[0],str) or not isinstance(value[1],list) for value in surrogate_redirects.values()):
   err('advanced-removeparam-rules.js: bad surrogateRedirects structure')
- removeparam_count=len(advanced_url_rules.get('global',[]))+sum(len(site.get('params',[])) for site in advanced_url_rules.get('sites',[]) if isinstance(site,dict))
+ removeparam_count=len(advanced_url_rules.get('global',[]))+sum(len(site.get('params',[])) for site in advanced_url_rules.get('sites',[]) if isinstance(site,dict))+len(advanced_url_rules.get('regex',[]))
  expected_counts={
   'removeparamRules':removeparam_count,
   'urlskipRules':len(advanced_url_rules['urlskip']['entries']),

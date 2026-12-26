@@ -592,9 +592,30 @@ class AdvancedScriptlets(unittest.TestCase):
             )
             out = c.compile_advanced_removeparams(Path(tmp))
         self.assertIn("gclid", out["global"])
-        self.assertIn({"domain": "reddit.com", "params": ["ref"]}, out["sites"])
+        reddit = next(entry for entry in out["regex"] if entry["pattern"] == "^ref=")
+        self.assertEqual(reddit["types"], ["document"])
+        self.assertEqual(reddit["target"], r"^[^:]+://+([^:/]+\.)*reddit\.com[/:]")
         self.assertNotIn("api.example.com", [site["domain"] for site in out["sites"]])
         self.assertIn("web.archive.org", out["exceptions"])
+
+    def test_regex_removeparam_compilation_preserves_video_scopes(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "||content.uplynk.com/api/*&ad=$xhr,removeparam=/^ad/,domain=abcnews.go.com\n"
+                "||reddit.com^$doc,removeparam=/web_only=/\n"
+                "||control.kochava.com^$removeparam=/^utm_/\n"
+                "||api.example.com^$script,removeparam=/invalid(/\n"
+            )
+            out = c.compile_advanced_removeparams(Path(tmp))
+        entries = {(entry["pattern"], tuple(entry["types"])): entry for entry in out["regex"]}
+        video = entries[("^ad", ("fetch",))]
+        self.assertIn("content\\.uplynk\\.com/api/", video["target"])
+        self.assertEqual(video["domains"], ["abcnews.go.com"])
+        self.assertEqual(entries[("web_only=", ("document",))]["target"], r"^[^:]+://+([^:/]+\.)*reddit\.com[/:]")
+        self.assertEqual(entries[("^utm_", ())]["types"], [])
+        self.assertEqual(len(entries), 3)
 
     def test_urlskip_compilation_preserves_conservative_redirect_rules(self):
         import tempfile

@@ -9,8 +9,9 @@
   // uBO `$removeparam` cannot stop Safari's first network request, but doing this
   // at document_start still prevents page scripts and later SPA state from reading
   // click ids. Activated links are cleaned before navigation, which does prevent
-  // those parameters from being sent. Only the simple audited subset is compiled.
-  const removeparamRules = globalThis.ultimateBlockerRemoveparamRules || { global: [], sites: [], exceptions: [] };
+  // those parameters from being sent. Compact exact-name rules and scoped regex
+  // rules (including SSAI/video API parameters) are compiled.
+  const removeparamRules = globalThis.ultimateBlockerRemoveparamRules || { global: [], sites: [], regex: [], exceptions: [] };
 
   function simpleHostMatches(host, domain) {
     if (!host || !domain) return false;
@@ -59,7 +60,64 @@
     return names;
   }
 
-  function cleanedTrackingUrl(value, baseUrl) {
+  const removeparamRegexCache = new Map();
+
+  function compiledRemoveparamRegex(entry) {
+    const key = (entry.pattern || "") + "\n" + (entry.flags || "");
+    if (!removeparamRegexCache.has(key)) {
+      try {
+        removeparamRegexCache.set(key, new RegExp(entry.pattern || "", entry.flags || ""));
+      } catch (_) {
+        removeparamRegexCache.set(key, null);
+      }
+    }
+    return removeparamRegexCache.get(key);
+  }
+
+  function removeparamRegexRuleMatches(entry, url, kind) {
+    if ((entry.types || []).length && kind && !entry.types.includes(kind)) return false;
+    const targetHost = url.hostname.toLowerCase().replace(/\.$/, "");
+    const initiatorHost = kind === "document" ? navigationReferrerHost() : pageHost();
+    if ((entry.domains || []).length && !entry.domains.some((domain) => simpleHostMatches(initiatorHost, domain))) return false;
+    if ((entry.notDomains || []).some((domain) => simpleHostMatches(initiatorHost, domain))) return false;
+    if (entry.targetHost && !simpleHostMatches(targetHost, entry.targetHost)) return false;
+    if ((entry.to || []).length && !entry.to.some((domain) => simpleHostMatches(targetHost, domain))) return false;
+    if (!partyMatches(entry, targetHost, initiatorHost)) return false;
+    const targetRegex = compiledTargetRegex(entry);
+    if (!targetRegex) return false;
+    targetRegex.lastIndex = 0;
+    return targetRegex.test(url.href);
+  }
+
+  function stripRegexRemoveparams(url, kind) {
+    if (!url.search || removeparamException(url.hostname.toLowerCase().replace(/\.$/, ""))) return false;
+    const entries = (removeparamRules.regex || []).filter((entry) => removeparamRegexRuleMatches(entry, url, kind));
+    if (!entries.length) return false;
+    const rawQuery = url.search.slice(1);
+    if (!rawQuery) return false;
+    let changed = false;
+    let pairs = rawQuery.split("&");
+    for (const entry of entries) {
+      const regex = compiledRemoveparamRegex(entry);
+      if (!regex) continue;
+      pairs = pairs.filter((pair) => {
+        const equals = pair.indexOf("=");
+        const key = equals < 0 ? pair : pair.slice(0, equals);
+        const rawValue = equals < 0 ? "" : pair.slice(equals + 1);
+        let value = rawValue;
+        try { value = decodeURIComponent(rawValue); } catch (_) {}
+        regex.lastIndex = 0;
+        const remove = regex.test(key + "=" + value);
+        if (remove) changed = true;
+        return !remove;
+      });
+    }
+    if (!changed) return false;
+    url.search = pairs.length ? "?" + pairs.join("&") : "";
+    return true;
+  }
+
+  function cleanedTrackingUrl(value, baseUrl, kind = "document") {
     let url;
     try {
       url = new URL(value, baseUrl || location.href);
@@ -69,10 +127,12 @@
     if (!/^https?:$/.test(url.protocol)) return null;
     const host = url.hostname.toLowerCase().replace(/\.$/, "");
     const names = removeparamNames(host);
-    if (!names.size || !url.search) return url.href;
-    for (const key of [...url.searchParams.keys()]) {
-      if (names.has(key)) url.searchParams.delete(key);
+    if (names.size && url.search) {
+      for (const key of [...url.searchParams.keys()]) {
+        if (names.has(key)) url.searchParams.delete(key);
+      }
     }
+    stripRegexRemoveparams(url, kind);
     return url.href;
   }
 
@@ -332,18 +392,18 @@
   function sanitizedNavigationUrl(value, baseUrl) {
     const transformed = transformedRequestUrl(value, baseUrl, "document");
     const skipped = skippedRedirectUrl(transformed || value, baseUrl);
-    return cleanedTrackingUrl(skipped || transformed || value, baseUrl);
+    return cleanedTrackingUrl(skipped || transformed || value, baseUrl, "document");
   }
 
 
   function sanitizedSubresourceUrl(value, kind) {
     const transformed = transformedRequestUrl(value, location.href, kind);
-    return cleanedTrackingUrl(transformed || value, location.href);
+    return cleanedTrackingUrl(transformed || value, location.href, kind);
   }
 
   const nativeReplaceState = history.replaceState;
   function stripLocationTrackingParams() {
-    const cleaned = cleanedTrackingUrl(location.href, location.href);
+    const cleaned = cleanedTrackingUrl(location.href, location.href, "document");
     if (!cleaned) return;
     try {
       const current = new URL(location.href);
@@ -5762,6 +5822,9 @@
     const top = Number(rect.top ?? rect.y ?? 0);
     const width = 300;
     const height = 250;
+    try {
+      if (typeof DOMRect === "function") return new DOMRect(left, top, width, height);
+    } catch (_) {}
     return {
       x: left,
       y: top,
