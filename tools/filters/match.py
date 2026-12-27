@@ -51,7 +51,18 @@ def url_matches(trigger, url):
     return _compiled[key].search(url) is not None
 
 
-def applies(trigger, url, page_host, resource_type, third_party):
+def regex_list_matches(patterns, url):
+    for pattern in patterns:
+        key = (pattern, False)
+        if key not in _compiled:
+            _compiled[key] = re.compile(pattern, re.IGNORECASE)
+        if _compiled[key].search(url):
+            return True
+    return False
+
+
+def applies(trigger, url, page, resource_type, third_party):
+    page_host = urlparse(page).hostname or ""
     if "resource-type" in trigger and resource_type not in trigger["resource-type"]:
         return False
     if "load-type" in trigger:
@@ -61,6 +72,10 @@ def applies(trigger, url, page_host, resource_type, third_party):
     if "if-domain" in trigger and not domain_matches(page_host, trigger["if-domain"]):
         return False
     if "unless-domain" in trigger and domain_matches(page_host, trigger["unless-domain"]):
+        return False
+    if "if-top-url" in trigger and not regex_list_matches(trigger["if-top-url"], page):
+        return False
+    if "unless-top-url" in trigger and regex_list_matches(trigger["unless-top-url"], page):
         return False
     return url_matches(trigger, url)
 
@@ -74,7 +89,7 @@ def verdict(rules, url, page, resource_type):
         action = rule["action"]["type"]
         if action not in ("block", "ignore-previous-rules"):
             continue
-        if applies(rule["trigger"], url, page_host, resource_type, third):
+        if applies(rule["trigger"], url, page, resource_type, third):
             blocked_by = (blocker, rule["trigger"]["url-filter"]) if action == "block" else None
     return blocked_by
 

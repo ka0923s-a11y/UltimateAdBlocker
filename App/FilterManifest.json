@@ -1,26 +1,26 @@
 {
   "advanced": {
-    "bytes": 6707948,
+    "bytes": 6708594,
     "cspRules": 119,
     "cssRules": 6168,
     "headerBlockRules": 53,
     "inlineRules": 411,
     "methodBlockRules": 32,
     "navigationBlockRules": 242,
-    "networkBlockRules": 5524,
+    "networkBlockRules": 5532,
     "permissionRules": 9,
     "proceduralRules": 7896,
     "removeparamRules": 274,
     "replaceRules": 75,
-    "rules": 46368,
-    "scriptletRules": 25308,
+    "rules": 46375,
+    "scriptletRules": 25307,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17484242,
-      "rules": 112384,
+      "bytes": 19365702,
+      "rules": 125925,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -61,8 +61,8 @@
       ]
     },
     "Cosmetic": {
-      "bytes": 9214920,
-      "rules": 37827,
+      "bytes": 9215291,
+      "rules": 37825,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-26T23:06:23+00:00",
+  "generatedAt": "2026-12-27T00:17:07+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "8c03c9cfeaf7e714749b1c6167d9bee51b2f2c16344900dff939964d26d905ac"
+  "rulesVersion": "9432f369fbea0776bed3d1806adf6023526d6f10fa4ad619f3fc308a82a13d7e"
 }

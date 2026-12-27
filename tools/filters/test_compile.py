@@ -108,15 +108,58 @@ class NetworkRules(unittest.TestCase):
         self.assertEqual(t["load-context"], ["child-frame"])
 
     def test_popunder_uses_webkit_popup_resource_type(self):
-        rule = self.one("||popunder.example^$popunder")["trigger"]
-        self.assertEqual(rule["resource-type"], ["popup"])
-        self.assertEqual(rule["load-context"], ["top-frame"])
+        out, _ = compile_lines("||popunder.example^$popunder")
+        self.assertEqual(len(out), 5)
+        for rule in out:
+            self.assertEqual(rule["trigger"]["resource-type"], ["popup"])
+            self.assertEqual(rule["trigger"]["load-context"], ["top-frame"])
 
+
+    def test_host_popup_rule_matches_wrapper_urls_embedding_the_host(self):
+        out, _ = compile_lines("||popads.example^$popup")
+        filters = [r["trigger"]["url-filter"] for r in out]
+        self.assertEqual(filters, [
+            r"^[^:]+://+([^:/]+\.)*popads\.example[/:]",
+            r"=[^&]*popads\.example[/:?&#%]",
+            r"=[^&]*popads\.example$",
+            r"%2f%2fpopads\.example[/:?&#%]",
+            r"%2f%2fpopads\.example$",
+        ])
+        self.assertTrue(all(r["trigger"]["resource-type"] == ["popup"] for r in out))
+        matchers = [re.compile(pattern, re.I) for pattern in filters[1:]]
+        def matches(url):
+            return any(matcher.search(url) for matcher in matchers)
+        self.assertTrue(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example%2Fad"))
+        self.assertTrue(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example"))
+        self.assertTrue(matches("https://site.example/pop?url=https://popads.example/ad"))
+        self.assertFalse(matches("https://popads.example/ad"))
+        self.assertFalse(matches("https://sub.popads.example/ad"))
+        self.assertFalse(matches("https://notpopads.example/ad"))
+        self.assertFalse(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example.evil.test%2F"))
+
+    def test_bare_host_rule_does_not_prune_popup_wrapper_variants(self):
+        out, _ = compile_lines("||popads.example^\n||popads.example^$popup")
+        popup_filters = [r["trigger"]["url-filter"] for r in out if r["trigger"].get("resource-type") == ["popup"]]
+        self.assertIn(r"=[^&]*popads\.example[/:?&#%]", popup_filters)
+        self.assertIn(r"%2f%2fpopads\.example$", popup_filters)
+
+    def test_embedded_popup_wrappers_do_not_inherit_outer_wrapper_party_scope(self):
+        out, _ = compile_lines("||popads.example^$popup,third-party")
+        direct = out[0]["trigger"]
+        embedded = [r["trigger"] for r in out[1:]]
+        self.assertEqual(direct["load-type"], ["third-party"])
+        self.assertTrue(all("load-type" not in rule for rule in embedded))
 
     def test_document_popup_combination_stays_top_frame_only(self):
-        rule = self.one("||popupdoc.example^$document,popup")["trigger"]
-        self.assertEqual(rule["resource-type"], ["document", "popup"])
-        self.assertEqual(rule["load-context"], ["top-frame"])
+        out, _ = compile_lines("||popupdoc.example^$document,popup")
+        self.assertEqual(len(out), 5)
+        document_rule = next(r for r in out if r["trigger"]["resource-type"] == ["document"])["trigger"]
+        popup_rules = [r["trigger"] for r in out if r["trigger"]["resource-type"] == ["popup"]]
+        self.assertEqual(len(popup_rules), 4)
+        self.assertEqual(document_rule["load-context"], ["top-frame"])
+        self.assertTrue(document_rule["url-filter"].startswith("^[^:]+://"))
+        self.assertEqual(popup_rules[0]["url-filter"], r"=[^&]*popupdoc\.example[/:?&#%]")
+        self.assertTrue(all(rule["load-context"] == ["top-frame"] for rule in popup_rules))
 
     def test_popup_combined_with_script_preserves_both_types(self):
         rule = self.one("||ads.example/popup.js$script,popup")["trigger"]
@@ -471,7 +514,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "example.com,wild.*#%#//scriptlet('set-cookie', 'adblock', '0')",
                 "example.com#%#alert('unsafe')",
             ]))
-            out = c.compile_advanced_scriptlets(Path(tmp))
+            out = c.compile_advanced_scriptlets(Path(tmp), include_builtin=False)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["domains"], ["example.com", "wild.*"])
         self.assertEqual(len(out[0]["scriptlets"]), 1)
@@ -956,7 +999,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "/typeless[0-9]{2,4}/\n"
                 "||plain.example/$script\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 3)
         self.assertEqual(len(out["exceptions"]), 1)
         self.assertEqual(out["entries"][0]["types"], ["script"])
@@ -980,7 +1023,7 @@ class AdvancedScriptlets(unittest.TestCase):
             Path(tmp, "list.txt").write_text(
                 "/rotator[0-9]+\\.js/$script,top=example.com|vidara.*\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 1)
         self.assertEqual(out["entries"][0]["top"], ["example.com", "vidara.*"])
 
@@ -992,7 +1035,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "/rotator[0-9]{2}\\.js/$script,redirect=noop.js\n"
                 "/payload[0-9]{2}\\.js/$script,redirect=click2load.html\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 1)
         self.assertIn("rotator", out["entries"][0]["target"])
 
@@ -1004,7 +1047,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "*$script,redirect-rule=noopjs:-1,domain=video.example\n"
                 "||cdn.example/ad.js$script,redirect=noopjs:10,domain=video.example\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         conditional = next(entry for entry in out["entries"] if entry["target"] == ".*")
         direct = next(entry for entry in out["entries"] if "cdn" in entry["target"])
         self.assertTrue(conditional["conditional"])
@@ -1020,7 +1063,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "/popad[0-9]{2}\\.js/$popup,domain=site.example\n"
                 "/underad[0-9]{2}\\.js/$popunder,domain=site.example\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 2)
         self.assertEqual(out["entries"][0]["types"], ["popup"])
         self.assertEqual(out["entries"][1]["types"], ["popup"])
@@ -1034,7 +1077,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "@@||popads.example^$popup,domain=allowed.example\n"
                 "||video.example/openad.js$script,popup\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 2)
         self.assertEqual(out["entries"][0]["types"], ["popup"])
         self.assertEqual(out["entries"][1]["types"], ["popup", "script"])
@@ -1049,7 +1092,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "||media.example/prerolls$media,redirect=noopmp4-1s,domain=video.example\n"
                 "@@||media.example/prerolls/ok$media,redirect=noopmp4-1s,domain=video.example\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 1)
         self.assertEqual(out["entries"][0]["types"], ["media"])
         self.assertEqual(out["entries"][0]["replacement"], "noopmp4-1s")
@@ -1064,7 +1107,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "/rotator[0-9]{2}\\.css/$css,3p,match-case\n"
                 "/object-ad[0-9]{2}/$object\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(out["entries"][0]["types"], ["style"])
         self.assertEqual(out["entries"][1]["types"], ["object"])
 
@@ -1073,7 +1116,7 @@ class AdvancedScriptlets(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "list.txt").write_text("/typeless-ad[0-9]{2}/\n")
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertIn("style", out["entries"][0]["types"])
         self.assertIn("object", out["entries"][0]["types"])
 
@@ -1087,7 +1130,7 @@ class AdvancedScriptlets(unittest.TestCase):
                 "@@||ads.example/ad.js$script,domain=second.example\n"
                 "@@||unrelated.example/x.js$script,domain=allowed.example\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 1)
         self.assertEqual(len(out["exceptions"]), 1)
         self.assertIn("ads", out["exceptions"][0]["target"])
@@ -1100,7 +1143,7 @@ class AdvancedScriptlets(unittest.TestCase):
             Path(tmp, "list.txt").write_text(
                 "/rotating[0-9]{2}\\.js/$script,denyallow=cdn.example|net,domain=site.example\n"
             )
-            out = c.compile_advanced_network_blocks(Path(tmp))
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 1)
         self.assertEqual(out["entries"][0]["denyallow"], ["cdn.example", "net"])
         self.assertEqual(c.required_literal_token("foo|bar"), "")

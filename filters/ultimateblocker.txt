@@ -34,6 +34,48 @@ youtube.com##ytm-companion-slot
 ! patterns; these come from DNS-style lists). Found with tools/filters/match.py against
 ! adblock.turtlecute.org, 2026-10-26. Deliberately NOT here: error reporting (Sentry, Bugsnag:
 ! blocking them breaks sites) and phone-maker telemetry (web pages don't call it).
+! Rotating in-page video/banner ad delivery hosts observed in the wild
+||medialhot.shop^
+||medialhot.shop^$popup
+||pine-harbor.shop^
+||pine-harbor.shop^$popup
+||es344.com^
+||es344.com^$popup
+||juneworewyjyna.com^
+||juneworewyjyna.com^$popup
+||creative.myavlive.com^
+||creative.myavlive.com^$popup
+||partwithner.com^
+||partwithner.com^$popup
+||pxltag.com^
+||uuidksinc.net^
+||thequizgo.com^
+||thequizgo.com^$popup
+||mayzaent.com^$popup
+##iframe[src*="medialhot.shop"]
+##div:has(> iframe[src*="medialhot.shop"])
+##div:has(> div > iframe[src*="medialhot.shop"])
+##iframe[src*="pine-harbor.shop"]
+##div:has(> iframe[src*="pine-harbor.shop"])
+##div:has(> div > iframe[src*="pine-harbor.shop"])
+##iframe[src*="es344.com"]
+##div:has(> iframe[src*="es344.com"])
+##div:has(> div > iframe[src*="es344.com"])
+##iframe[src*="go.mayzaent.com"]
+##div:has(> iframe[src*="go.mayzaent.com"])
+##div:has(> div > iframe[src*="go.mayzaent.com"])
+##div:has(> script[src*="tsyndicate.com"])
+##div:has(> div > script[src*="tsyndicate.com"])
+##iframe[src*="creative.myavlive.com"]
+##div:has(> iframe[src*="creative.myavlive.com"])
+##div:has(> div > iframe[src*="creative.myavlive.com"])
+##img[src*="partwithner.com"]
+##a:has(> img[src*="partwithner.com"])
+##div:has(> a > img[src*="partwithner.com"])
+! Neutralize a generic rotating-popunder frequency marker before first-party
+! popup scripts read it. The key is too specific to affect normal site state.
+#%#//scriptlet('set-session-storage-item', '_x_popped', 'emptyObj')
+!
 ! Ad networks
 ||doubleclick.net^$third-party
 ||afs.googlesyndication.com^

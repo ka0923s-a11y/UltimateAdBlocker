@@ -765,14 +765,107 @@
     return types.includes(kind);
   }
 
+  const nestedRedirectParameterNames = new Set([
+    "url", "u", "uri", "link", "target", "dest", "destination", "redirect", "redirect_url",
+    "redirecturi", "redirect_uri", "redir", "return", "returnurl", "return_url", "continue",
+    "next", "to", "go", "out", "click", "clickurl", "adurl", "landing", "landingurl",
+    "r", "ad", "ads", "uurl", "targeturl", "target_url", "encoded_url", "eurl",
+    "redurl", "red_url", "href", "site", "page", "frame", "src", "jump", "tourl",
+    "to_url", "ad_url", "click_url", "landing_url", "outurl", "out_url",
+  ]);
+
+  function decodedNestedUrlCandidate(value) {
+    let out = String(value || "").trim();
+    for (let round = 0; round < 3; round += 1) {
+      if (/^https?:\/\//i.test(out) || out.startsWith("//")) return out;
+      if (!/%[0-9a-f]{2}/i.test(out)) break;
+      try {
+        const decoded = decodeURIComponent(out);
+        if (decoded === out) break;
+        out = decoded;
+      } catch (_) {
+        break;
+      }
+    }
+    if (!/^https?:\/\//i.test(out) && !out.startsWith("//") && /^[a-z0-9_-]{12,}={0,2}$/i.test(out)) {
+      try {
+        const base64 = out.replace(/-/g, "+").replace(/_/g, "/");
+        const decoded = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+        if (/^https?:\/\//i.test(decoded) || decoded.startsWith("//")) out = decoded;
+      } catch (_) {}
+    }
+    if (!/^https?:\/\//i.test(out) && !out.startsWith("//") && out.length >= 24 && out.length % 2 === 0 && /^[0-9a-f]+$/i.test(out)) {
+      let decoded = "";
+      for (let index = 0; index < out.length; index += 2) decoded += String.fromCharCode(parseInt(out.slice(index, index + 2), 16));
+      if (/^https?:\/\//i.test(decoded) || decoded.startsWith("//")) out = decoded;
+    }
+    return /^https?:\/\//i.test(out) || out.startsWith("//") ? out : "";
+  }
+
+  function nestedPopupRedirectUrls(value, baseUrl, depth = 0) {
+    if (depth > 2) return [];
+    let url;
+    try {
+      url = new URL(value, baseUrl || location.href);
+    } catch (_) {
+      return [];
+    }
+    if (!/^https?:$/.test(url.protocol)) return [];
+    const encodedCandidates = new Set();
+    for (const [name, rawValue] of url.searchParams) {
+      if (nestedRedirectParameterNames.has(name.toLowerCase())) encodedCandidates.add(rawValue);
+    }
+    for (const segment of url.pathname.split("/")) {
+      if (segment) encodedCandidates.add(segment);
+    }
+    for (const piece of url.hash.slice(1).split(/[&#/]/)) {
+      if (!piece) continue;
+      const separator = piece.indexOf("=");
+      if (separator > 0) {
+        if (nestedRedirectParameterNames.has(piece.slice(0, separator).toLowerCase())) encodedCandidates.add(piece.slice(separator + 1));
+      } else {
+        encodedCandidates.add(piece);
+      }
+    }
+    const found = [];
+    for (const encodedCandidate of encodedCandidates) {
+      const candidate = decodedNestedUrlCandidate(encodedCandidate);
+      if (!candidate) continue;
+      let nested;
+      try {
+        nested = new URL(candidate, url.href);
+      } catch (_) {
+        continue;
+      }
+      if (!/^https?:$/.test(nested.protocol) || nested.href === url.href) continue;
+      found.push(nested.href);
+      for (const recursive of nestedPopupRedirectUrls(nested.href, nested.href, depth + 1)) {
+        if (!found.includes(recursive)) found.push(recursive);
+      }
+    }
+    return found;
+  }
+
   function blockedDocumentNavigationUrl(value, method, target) {
     if (!value) return false;
     const kind = navigationKindForTarget(target);
     const popup = navigationCreatesPopup(target);
     const upperMethod = String(method || "GET").toUpperCase();
-    return permissionNetworkDenied(value)
+    if (permissionNetworkDenied(value)
       || methodBlockRules(value, upperMethod, kind).length > 0
-      || networkNavigationBlockRules(value, upperMethod, kind, popup).length > 0;
+      || networkNavigationBlockRules(value, upperMethod, kind, popup).length > 0) return true;
+    // Ad networks increasingly hide the real target inside a same-site popup
+    // wrapper such as /pop?url=https%3A%2F%2Fad.example%2F.... Safari's popup
+    // rule engine only sees the wrapper URL, so evaluate common nested redirect
+    // parameters as well. This is deliberately additional evidence only: a
+    // benign nested URL never makes an otherwise allowed navigation blocked.
+    if (!popup) return false;
+    for (const nested of nestedPopupRedirectUrls(value, location.href)) {
+      if (permissionNetworkDenied(nested)
+        || methodBlockRules(nested, upperMethod, "document").length > 0
+        || networkNavigationBlockRules(nested, upperMethod, "document", true).length > 0) return true;
+    }
+    return false;
   }
 
   for (const type of ["click", "auxclick"]) {
@@ -821,6 +914,54 @@
     };
   }
 
+  function createBlockedPopupSham() {
+    // Last-resort synchronous popup object for document_start moments before an
+    // element root exists. It is intentionally inert, but satisfies the common
+    // popup.closed/opener/close/focus/location probes that otherwise treat null
+    // as a failed player window and abort playback.
+    let closed = false;
+    const locationSham = {
+      href: "about:blank",
+      assign() {},
+      replace() {},
+      reload() {},
+      toString() { return "about:blank"; },
+    };
+    const documentSham = {
+      URL: "about:blank",
+      location: locationSham,
+      open() {},
+      write() {},
+      writeln() {},
+      close() {},
+    };
+    const sham = {
+      opener: window,
+      length: 0,
+      location: locationSham,
+      document: documentSham,
+      close() { closed = true; },
+      focus() {},
+      blur() {},
+      postMessage() {},
+      moveTo() {},
+      moveBy() {},
+      resizeTo() {},
+      resizeBy() {},
+      scrollTo() {},
+      scrollBy() {},
+      stop() {},
+      print() {},
+    };
+    sham.window = sham;
+    sham.self = sham;
+    sham.top = sham;
+    sham.parent = sham;
+    sham.frames = sham;
+    try { Object.defineProperty(sham, "closed", { configurable: true, get: () => closed }); } catch (_) {}
+    return sham;
+  }
+
   function createBlockedPopupDecoy() {
     // Many video sites open a first-party/player window and an ad window from
     // the same play click. A bare null is treated as "browser blocked the
@@ -830,7 +971,7 @@
     // object it expects while the real popup stays closed.
     try {
       const root = document.documentElement;
-      if (!root) return null;
+      if (!root) return createBlockedPopupSham();
       const frame = document.createElement("iframe");
       frame.setAttribute("aria-hidden", "true");
       frame.tabIndex = -1;
@@ -840,7 +981,7 @@
       const popup = frame.contentWindow;
       if (!popup) {
         frame.remove();
-        return null;
+        return createBlockedPopupSham();
       }
       let closed = false;
       try { Object.defineProperty(popup, "closed", { configurable: true, get: () => closed || !frame.isConnected }); } catch (_) {}
@@ -858,7 +999,7 @@
       setTimeout(() => frame.remove(), 10000);
       return popup;
     } catch (_) {
-      return null;
+      return createBlockedPopupSham();
     }
   }
 
@@ -879,6 +1020,75 @@
     }
   }
 
+  let lastUserGestureAt = 0;
+  for (const type of ["pointerdown", "touchstart", "click"]) {
+    try { document.addEventListener(type, () => { lastUserGestureAt = Date.now(); }, { capture: true, passive: true }); } catch (_) {}
+  }
+
+  let suppressPopupFocusEventsUntil = 0;
+  function suppressTransientPopupFocusEvent(event) {
+    if (Date.now() > suppressPopupFocusEventsUntil) return;
+    // A blocked popunder can still produce a momentary focus/visibility flicker
+    // on some WebKit versions. Video players commonly pause in those handlers;
+    // that pause is collateral damage from blocking the ad, not a user action.
+    try { event.stopImmediatePropagation(); } catch (_) {}
+  }
+  try { window.addEventListener("blur", suppressTransientPopupFocusEvent, true); } catch (_) {}
+  try { document.addEventListener("blur", suppressTransientPopupFocusEvent, true); } catch (_) {}
+  try { document.addEventListener("visibilitychange", suppressTransientPopupFocusEvent, true); } catch (_) {}
+
+  function preservePlayingMediaAfterPopupInterception() {
+    let allMedia = [];
+    try {
+      allMedia = [...document.querySelectorAll("video,audio")].filter((item) => item.isConnected && !item.ended);
+    } catch (_) {}
+    if (!allMedia.length) return;
+    let media = allMedia.filter((item) => !item.paused);
+    if (!media.length) {
+      // Some popunder scripts run before the player's own click handler has had
+      // time to start playback. In that ordering there is no playing element yet,
+      // but the original user activation is still present. Recover only the
+      // dominant visible media element so a page-wide popunder click does not
+      // unexpectedly start every incidental video on the page.
+      let userActive = false;
+      try { userActive = navigator.userActivation?.isActive === true; } catch (_) {}
+      if (!userActive && lastUserGestureAt && Date.now() - lastUserGestureAt < 1200) userActive = true;
+      if (!userActive) return;
+      media = allMedia
+        .map((item) => {
+          let area = 0;
+          try {
+            const rect = item.getBoundingClientRect();
+            area = rect.width * rect.height;
+          } catch (_) {}
+          return [item, area];
+        })
+        .filter(([, area]) => area >= 12000)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 1)
+        .map(([item]) => item);
+      if (!media.length) return;
+    }
+    // Several video players pause on window blur/visibility loss. When an ad
+    // popup is suppressed that pause is collateral damage, not a user choice;
+    // retry playback briefly while the original click's user activation is
+    // still available. If the page did not pause playback these calls are no-ops.
+    for (const delay of [60, 300, 900, 1800]) {
+      setTimeout(() => {
+        for (const item of media) {
+          if (!item.isConnected || !item.paused || item.ended) continue;
+          try { item.play()?.catch?.(() => {}); } catch (_) {}
+        }
+      }, delay);
+    }
+  }
+
+  function blockedPopupPlaybackResult() {
+    suppressPopupFocusEventsUntil = Date.now() + 1500;
+    preservePlayingMediaAfterPopupInterception();
+    return createBlockedPopupDecoy();
+  }
+
   const nativeWindowOpen = window.open;
   if (typeof nativeWindowOpen === "function") {
     window.open = new Proxy(nativeWindowOpen, {
@@ -888,7 +1098,7 @@
           if (original.trim()) {
             const cleaned = sanitizedNavigationUrl(original, location.href);
             const targetName = args.length < 2 || args[1] == null || String(args[1]) === "" ? "_blank" : String(args[1]);
-            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return navigationCreatesPopup(targetName) ? createBlockedPopupDecoy() : null;
+            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return navigationCreatesPopup(targetName) ? blockedPopupPlaybackResult() : null;
             if (!navigationCreatesPopup(targetName)) {
               const emulated = emulateNonPopupWindowOpen(cleaned || original, targetName);
               if (emulated) return emulated;
@@ -910,7 +1120,7 @@
                 // real window.open implementation. Convert that null result to the
                 // same playback-safe decoy even when a static rule was not exported
                 // to the JavaScript fallback matcher.
-                return createBlockedPopupDecoy();
+                return blockedPopupPlaybackResult();
               }
             } catch (_) {}
           }

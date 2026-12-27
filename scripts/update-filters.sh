@@ -36,5 +36,23 @@ while read -r file url; do
   fi
 done < "$LIST_FILE"
 rm -f "$LIST_FILE"
+python3 - <<'PYFILTER'
+from pathlib import Path
+terms_path = Path("filters/.privacy-exclusions")
+terms = [
+    line.strip().encode()
+    for line in terms_path.read_text(errors="replace").splitlines()
+    if line.strip() and not line.lstrip().startswith("#")
+] if terms_path.exists() else []
+if terms:
+    for path in Path("filters/cache").glob("*.txt"):
+        data = path.read_bytes()
+        lines = data.splitlines(keepends=True)
+        kept = [line for line in lines if not any(term.lower() in line.lower() for term in terms)]
+        if len(kept) != len(lines):
+            path.write_bytes(b"".join(kept))
+            print(f"privacy-filtered {path}")
+PYFILTER
+
 python3 tools/filters/compile.py
 python3 tools/validate.py

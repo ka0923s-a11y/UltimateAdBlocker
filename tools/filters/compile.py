@@ -932,6 +932,66 @@ def prune_subsumed_host_rules(rules: Rules) -> None:
     rules.block, rules.block_hosts, rules.block_is_bare = kept, hosts, bare_flags
 
 
+def embedded_host_url_filters(host: str) -> list[str]:
+    escaped = host.replace(".", r"\.")
+    # Safari content-blocker regexes support neither alternation nor lookahead.
+    # Use primitive query-assignment and encoded-scheme forms, each split into
+    # boundary/end variants. They intentionally do not match direct ad-host
+    # popup URLs: exact direct matching stays on the original anchored rule, so
+    # party constraints there are not weakened.
+    return [
+        rf"=[^&]*{escaped}[/:?&#%]",
+        rf"=[^&]*{escaped}$",
+        rf"%2f%2f{escaped}[/:?&#%]",
+        rf"%2f%2f{escaped}$",
+    ]
+
+
+def embedded_popup_variants(rule: dict, pattern: str) -> list[dict]:
+    """Popup-only host rules also match ad hosts embedded in wrapper URLs.
+
+    Popunder scripts often open a same-site `/pop?url=<encoded ad URL>` wrapper.
+    Safari evaluates that outer URL as the popup load, so an anchored `||adhost^`
+    rule never sees the real target. Host-only `$popup` rules are already
+    high-confidence ad/popunder infrastructure; matching the host token anywhere
+    in the popup URL closes that wrapper bypass without changing same-tab
+    document semantics. Keep this narrowly scoped to simple host-only patterns:
+    path/pattern rules retain their normal target precision.
+    """
+    import copy
+    match = re.fullmatch(r"\|\|([a-z0-9.-]+)\^", pattern, re.I)
+    if not match:
+        return []
+    trigger = rule.get("trigger") or {}
+    types = set(trigger.get("resource-type") or [])
+    if "popup" not in types:
+        return []
+    host = normalize_domain(match.group(1))
+    if "." not in host:
+        return []
+    filters = embedded_host_url_filters(host)
+
+    def embedded_copy(url_filter: str) -> dict:
+        embedded = copy.deepcopy(rule)
+        embedded["trigger"]["url-filter"] = url_filter
+        embedded["trigger"].pop("url-filter-is-case-sensitive", None)
+        embedded["trigger"]["resource-type"] = ["popup"]
+        embedded["trigger"]["load-context"] = ["top-frame"]
+        # The outer wrapper is often same-site even when the nested advertised
+        # target is third-party. Party constraints still apply to the original
+        # direct form, but must not hide the embedded target from the wrapper
+        # variants.
+        embedded["trigger"].pop("load-type", None)
+        return embedded
+
+    if types == {"popup"}:
+        # The embedded forms deliberately exclude direct popup URLs. Keep the
+        # original anchored rule for those and add wrapper forms beside it.
+        return [embedded_copy(url_filter) for url_filter in filters]
+    rule["trigger"]["resource-type"] = sorted(types - {"popup"})
+    return [embedded_copy(url_filter) for url_filter in filters]
+
+
 def parse_list(text: str, rules: Rules, want_network: bool, want_cosmetic: bool,
                exceptions_only: bool = False) -> None:
     for raw in text.splitlines():
@@ -972,15 +1032,20 @@ def parse_list(text: str, rules: Rules, want_network: bool, want_cosmetic: bool,
             if parsed_options["important"]:
                 rule["_important"] = True
             variants = split_end_separator_variants(rule)
+            embedded_variants = []
+            if parsed_options["popup"]:
+                for variant in variants:
+                    embedded_variants.extend(embedded_popup_variants(variant, pattern))
             if allow:
                 if parsed_options["document"]:
                     rules.document_allow.extend(variants)
                 else:
-                    rules.allow.extend(variants)
+                    rules.allow.extend(variants + embedded_variants)
             else:
-                rules.block.extend(variants)
-                rules.block_hosts.extend([host] * len(variants))
-                rules.block_is_bare.extend([is_bare] * len(variants))
+                all_variants = variants + embedded_variants
+                rules.block.extend(all_variants)
+                rules.block_hosts.extend([host] * len(all_variants))
+                rules.block_is_bare.extend([is_bare] * len(all_variants))
                 if is_bare and host:
                     rules.bare_hosts.add(host)
         except Skip as e:
@@ -1199,6 +1264,28 @@ def enforce_rule_budget(out: list[dict], limit: int) -> tuple[list[dict], int]:
     return out[:start] + out[prefix_end:], remove
 
 
+def privacy_exclusion_terms() -> list[str]:
+    path = ROOT / "filters/.privacy-exclusions"
+    try:
+        return [
+            line.strip().lower()
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+    except OSError:
+        return []
+
+
+def apply_privacy_exclusions(text: str) -> str:
+    terms = privacy_exclusion_terms()
+    if not terms:
+        return text
+    return "".join(
+        line for line in text.splitlines(keepends=True)
+        if not any(term in line.lower() for term in terms)
+    )
+
+
 def compile_blocker(sources: list[dict], cache: Path, navigation_safety: bool = True,
                     affinity_targets: set[str] | None = None) -> tuple[list, Counter]:
     rules = Rules()
@@ -1209,6 +1296,7 @@ def compile_blocker(sources: list[dict], cache: Path, navigation_safety: bool = 
         if not path.exists():  # our own lists live next to sources.json
             path = ROOT / "filters" / src["file"]
         text = path.read_text(encoding="utf-8", errors="replace")
+        text = apply_privacy_exclusions(text)
         text = select_environment_lines(text)
         text = select_affinity_lines(text, targets, include_unaffiliated=not src.get("onlyAffinity", False))
         loaded.append((src, text))
@@ -1315,7 +1403,7 @@ def advanced_filter_lines(path: Path, cache: Path, list_order: list[str] | None 
             if not item.exists():
                 continue
             existing.append(item)
-            texts.append(select_environment_lines(item.read_text(encoding="utf-8", errors="replace")))
+            texts.append(select_environment_lines(apply_privacy_exclusions(item.read_text(encoding="utf-8", errors="replace"))))
         _ADVANCED_FILTER_TEXTS[key] = dict(zip(existing, apply_badfilters(texts)))
     return _ADVANCED_FILTER_TEXTS[key].get(path, "").splitlines()
 
@@ -1553,7 +1641,7 @@ def parse_ubo_scriptlet_call(js: str, supported: set[str]) -> tuple[str, list[st
     return name, args
 
 
-def compile_advanced_scriptlets(cache: Path, list_order: list[str] | None = None) -> list[dict]:
+def compile_advanced_scriptlets(cache: Path, list_order: list[str] | None = None, include_builtin: bool = True) -> list[dict]:
     """Compile domain-scoped AdGuard scriptlet rules for the Advanced extension."""
     supported = supported_scriptlet_names()
     groups: dict[tuple[tuple[str, ...], tuple[str, ...]], list[dict]] = {}
@@ -1561,7 +1649,7 @@ def compile_advanced_scriptlets(cache: Path, list_order: list[str] | None = None
     exceptions: dict[tuple[str, tuple[str, ...]], set[str]] = defaultdict(set)
     ordered = [cache / name for name in (list_order or [])]
     ordered += sorted(path for path in cache.glob("*.txt") if path not in ordered)
-    paths = ordered + [ROOT / "filters/ultimateblocker.txt"]
+    paths = ordered + ([ROOT / "filters/ultimateblocker.txt"] if include_builtin else [])
     for path in paths:
         if not path.exists():
             continue
@@ -2487,7 +2575,7 @@ def compact_advanced_rule_entry(entry: dict) -> dict:
     return out
 
 
-def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = None) -> dict:
+def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = None, include_builtin: bool = True) -> dict:
     """Compile regex network rules into the MAIN-world request/navigation hooks.
 
     Safari's content-blocker regex syntax rejects counted repetition, alternation,
@@ -2502,7 +2590,7 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     seen: set[tuple] = set()
     ordered = [cache / name for name in (list_order or [])]
     ordered += sorted(path for path in cache.glob("*.txt") if path not in ordered)
-    paths = ordered + [ROOT / "filters/ultimateblocker.txt"]
+    paths = ordered + ([ROOT / "filters/ultimateblocker.txt"] if include_builtin else [])
     type_names = set(TYPE_MAP) | {"xmlhttprequest", "xhr", "doc", "document", "css", "frame", "beacon", "all", "popup", "popunder"}
     value_options = {"domain", "from", "to", "top", "method", "denyallow", "redirect", "redirect-rule", "rewrite"}
     unsupported = {
