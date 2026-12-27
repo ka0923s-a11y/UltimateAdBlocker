@@ -19,8 +19,8 @@
   },
   "blockers": {
     "Ads": {
-      "bytes": 19368305,
-      "rules": 125944,
+      "bytes": 17486899,
+      "rules": 112404,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-27T03:25:06+00:00",
+  "generatedAt": "2026-12-27T04:06:20+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "5e1462fca5d427b5f0a0275c76267af634279bd185a6a8e410c7e07ef1fdebc9"
+  "rulesVersion": "17a03679384f443f0b202b6682603ce2cd28ff521b7d5014053ec640051d1fad"
 }

@@ -109,57 +109,44 @@ class NetworkRules(unittest.TestCase):
 
     def test_popunder_uses_webkit_popup_resource_type(self):
         out, _ = compile_lines("||popunder.example^$popunder")
-        self.assertEqual(len(out), 5)
+        self.assertEqual(len(out), 1)
         for rule in out:
             self.assertEqual(rule["trigger"]["resource-type"], ["popup"])
             self.assertEqual(rule["trigger"]["load-context"], ["top-frame"])
 
 
-    def test_host_popup_rule_matches_wrapper_urls_embedding_the_host(self):
+    def test_host_popup_rule_does_not_overmatch_wrapper_query_configuration(self):
         out, _ = compile_lines("||popads.example^$popup")
         filters = [r["trigger"]["url-filter"] for r in out]
-        self.assertEqual(filters, [
-            r"^[^:]+://+([^:/]+\.)*popads\.example[/:]",
-            r"=[^&]*popads\.example[/:?&#%]",
-            r"=[^&]*popads\.example$",
-            r"%2f%2fpopads\.example[/:?&#%]",
-            r"%2f%2fpopads\.example$",
-        ])
+        self.assertEqual(filters, [r"^[^:]+://+([^:/]+\.)*popads\.example[/:]"])
         self.assertTrue(all(r["trigger"]["resource-type"] == ["popup"] for r in out))
-        matchers = [re.compile(pattern, re.I) for pattern in filters[1:]]
-        def matches(url):
-            return any(matcher.search(url) for matcher in matchers)
-        self.assertTrue(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example%2Fad"))
-        self.assertTrue(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example"))
-        self.assertTrue(matches("https://site.example/pop?url=https://popads.example/ad"))
-        self.assertFalse(matches("https://popads.example/ad"))
-        self.assertFalse(matches("https://sub.popads.example/ad"))
-        self.assertFalse(matches("https://notpopads.example/ad"))
-        self.assertFalse(matches("https://site.example/pop?url=https%3A%2F%2Fpopads.example.evil.test%2F"))
+        matcher = re.compile(filters[0], re.I)
+        self.assertTrue(matcher.search("https://popads.example/ad"))
+        self.assertTrue(matcher.search("https://sub.popads.example/ad"))
+        self.assertFalse(matcher.search("https://notpopads.example/ad"))
+        # A player/watch popup may legitimately carry an ad or measurement URL
+        # in its configuration. Nested redirect wrappers are decoded and judged
+        # by the MAIN-world navigation hook instead of broad static regexes.
+        self.assertFalse(matcher.search("https://site.example/player?x9q=https%3A%2F%2Fpopads.example%2Fad"))
 
-    def test_bare_host_rule_does_not_prune_popup_wrapper_variants(self):
+    def test_bare_host_rule_keeps_direct_popup_variant(self):
         out, _ = compile_lines("||popads.example^\n||popads.example^$popup")
         popup_filters = [r["trigger"]["url-filter"] for r in out if r["trigger"].get("resource-type") == ["popup"]]
-        self.assertIn(r"=[^&]*popads\.example[/:?&#%]", popup_filters)
-        self.assertIn(r"%2f%2fpopads\.example$", popup_filters)
+        self.assertEqual(popup_filters, [r"^[^:]+://+([^:/]+\.)*popads\.example[/:]"])
 
-    def test_embedded_popup_wrappers_do_not_inherit_outer_wrapper_party_scope(self):
+    def test_direct_popup_rule_preserves_party_scope(self):
         out, _ = compile_lines("||popads.example^$popup,third-party")
+        self.assertEqual(len(out), 1)
         direct = out[0]["trigger"]
-        embedded = [r["trigger"] for r in out[1:]]
         self.assertEqual(direct["load-type"], ["third-party"])
-        self.assertTrue(all("load-type" not in rule for rule in embedded))
 
     def test_document_popup_combination_stays_top_frame_only(self):
         out, _ = compile_lines("||popupdoc.example^$document,popup")
-        self.assertEqual(len(out), 5)
-        document_rule = next(r for r in out if r["trigger"]["resource-type"] == ["document"])["trigger"]
-        popup_rules = [r["trigger"] for r in out if r["trigger"]["resource-type"] == ["popup"]]
-        self.assertEqual(len(popup_rules), 4)
-        self.assertEqual(document_rule["load-context"], ["top-frame"])
-        self.assertTrue(document_rule["url-filter"].startswith("^[^:]+://"))
-        self.assertEqual(popup_rules[0]["url-filter"], r"=[^&]*popupdoc\.example[/:?&#%]")
-        self.assertTrue(all(rule["load-context"] == ["top-frame"] for rule in popup_rules))
+        self.assertEqual(len(out), 1)
+        trigger = out[0]["trigger"]
+        self.assertEqual(trigger["resource-type"], ["document", "popup"])
+        self.assertEqual(trigger["load-context"], ["top-frame"])
+        self.assertTrue(trigger["url-filter"].startswith("^[^:]+://"))
 
     def test_popup_combined_with_script_preserves_both_types(self):
         rule = self.one("||ads.example/popup.js$script,popup")["trigger"]

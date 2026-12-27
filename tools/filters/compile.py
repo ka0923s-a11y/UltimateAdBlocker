@@ -932,66 +932,6 @@ def prune_subsumed_host_rules(rules: Rules) -> None:
     rules.block, rules.block_hosts, rules.block_is_bare = kept, hosts, bare_flags
 
 
-def embedded_host_url_filters(host: str) -> list[str]:
-    escaped = host.replace(".", r"\.")
-    # Safari content-blocker regexes support neither alternation nor lookahead.
-    # Use primitive query-assignment and encoded-scheme forms, each split into
-    # boundary/end variants. They intentionally do not match direct ad-host
-    # popup URLs: exact direct matching stays on the original anchored rule, so
-    # party constraints there are not weakened.
-    return [
-        rf"=[^&]*{escaped}[/:?&#%]",
-        rf"=[^&]*{escaped}$",
-        rf"%2f%2f{escaped}[/:?&#%]",
-        rf"%2f%2f{escaped}$",
-    ]
-
-
-def embedded_popup_variants(rule: dict, pattern: str) -> list[dict]:
-    """Popup-only host rules also match ad hosts embedded in wrapper URLs.
-
-    Popunder scripts often open a same-site `/pop?url=<encoded ad URL>` wrapper.
-    Safari evaluates that outer URL as the popup load, so an anchored `||adhost^`
-    rule never sees the real target. Host-only `$popup` rules are already
-    high-confidence ad/popunder infrastructure; matching the host token anywhere
-    in the popup URL closes that wrapper bypass without changing same-tab
-    document semantics. Keep this narrowly scoped to simple host-only patterns:
-    path/pattern rules retain their normal target precision.
-    """
-    import copy
-    match = re.fullmatch(r"\|\|([a-z0-9.-]+)\^", pattern, re.I)
-    if not match:
-        return []
-    trigger = rule.get("trigger") or {}
-    types = set(trigger.get("resource-type") or [])
-    if "popup" not in types:
-        return []
-    host = normalize_domain(match.group(1))
-    if "." not in host:
-        return []
-    filters = embedded_host_url_filters(host)
-
-    def embedded_copy(url_filter: str) -> dict:
-        embedded = copy.deepcopy(rule)
-        embedded["trigger"]["url-filter"] = url_filter
-        embedded["trigger"].pop("url-filter-is-case-sensitive", None)
-        embedded["trigger"]["resource-type"] = ["popup"]
-        embedded["trigger"]["load-context"] = ["top-frame"]
-        # The outer wrapper is often same-site even when the nested advertised
-        # target is third-party. Party constraints still apply to the original
-        # direct form, but must not hide the embedded target from the wrapper
-        # variants.
-        embedded["trigger"].pop("load-type", None)
-        return embedded
-
-    if types == {"popup"}:
-        # The embedded forms deliberately exclude direct popup URLs. Keep the
-        # original anchored rule for those and add wrapper forms beside it.
-        return [embedded_copy(url_filter) for url_filter in filters]
-    rule["trigger"]["resource-type"] = sorted(types - {"popup"})
-    return [embedded_copy(url_filter) for url_filter in filters]
-
-
 def parse_list(text: str, rules: Rules, want_network: bool, want_cosmetic: bool,
                exceptions_only: bool = False) -> None:
     for raw in text.splitlines():
@@ -1032,17 +972,18 @@ def parse_list(text: str, rules: Rules, want_network: bool, want_cosmetic: bool,
             if parsed_options["important"]:
                 rule["_important"] = True
             variants = split_end_separator_variants(rule)
-            embedded_variants = []
-            if parsed_options["popup"]:
-                for variant in variants:
-                    embedded_variants.extend(embedded_popup_variants(variant, pattern))
+            # Do not expand simple host popup rules into broad embedded-host
+            # regexes. Legitimate player popups can carry ad/measurement URLs
+            # in arbitrary configuration keys; the MAIN-world navigation hook
+            # decodes redirect-like wrappers and judges the nested target with
+            # normal exception semantics instead.
             if allow:
                 if parsed_options["document"]:
                     rules.document_allow.extend(variants)
                 else:
-                    rules.allow.extend(variants + embedded_variants)
+                    rules.allow.extend(variants)
             else:
-                all_variants = variants + embedded_variants
+                all_variants = variants
                 rules.block.extend(all_variants)
                 rules.block_hosts.extend([host] * len(all_variants))
                 rules.block_is_bare.extend([is_bare] * len(all_variants))

@@ -835,6 +835,29 @@
     "href", "jump", "tourl", "to_url", "ad_url", "click_url", "landing_url", "outurl", "out_url",
   ]);
 
+  function decodedNestedUrlCandidates(value) {
+    const direct = decodedNestedUrlCandidate(value);
+    if (direct) return [direct];
+    let out = String(value || "").trim();
+    const found = [];
+    for (let round = 0; round < 4; round += 1) {
+      const pattern = /(?:https?:\/\/|\/\/)[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?(?:\/[^\s"'<>\\\]\)}]*)?/gi;
+      for (const match of out.match(pattern) || []) {
+        const candidate = match.replace(/[.,;]+$/, "");
+        if (!found.includes(candidate)) found.push(candidate);
+      }
+      if (!/%[0-9a-f]{2}/i.test(out)) break;
+      try {
+        const decoded = decodeURIComponent(out);
+        if (decoded === out) break;
+        out = decoded;
+      } catch (_) {
+        break;
+      }
+    }
+    return found;
+  }
+
   function nestedPopupRedirectUrls(value, baseUrl, depth = 0) {
     if (depth > 2) return [];
     let url;
@@ -869,21 +892,38 @@
     }
     const found = [];
     for (const encodedCandidate of encodedCandidates) {
-      const candidate = decodedNestedUrlCandidate(encodedCandidate);
-      if (!candidate) continue;
-      let nested;
-      try {
-        nested = new URL(candidate, url.href);
-      } catch (_) {
-        continue;
-      }
-      if (!/^https?:$/.test(nested.protocol) || nested.href === url.href) continue;
-      found.push(nested.href);
-      for (const recursive of nestedPopupRedirectUrls(nested.href, nested.href, depth + 1)) {
-        if (!found.includes(recursive)) found.push(recursive);
+      for (const candidate of decodedNestedUrlCandidates(encodedCandidate)) {
+        let nested;
+        try {
+          nested = new URL(candidate, url.href);
+        } catch (_) {
+          continue;
+        }
+        if (!/^https?:$/.test(nested.protocol) || nested.href === url.href) continue;
+        if (!found.includes(nested.href)) found.push(nested.href);
+        for (const recursive of nestedPopupRedirectUrls(nested.href, nested.href, depth + 1)) {
+          if (!found.includes(recursive)) found.push(recursive);
+        }
       }
     }
     return found;
+  }
+
+  function nestedUrlEvidenceInValue(value) {
+    if (decodedNestedUrlCandidate(value)) return true;
+    let out = String(value || "");
+    for (let round = 0; round < 3; round += 1) {
+      if (/(?:https?:\/\/|\/\/)[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/i.test(out)) return true;
+      if (!/%[0-9a-f]{2}/i.test(out)) break;
+      try {
+        const decoded = decodeURIComponent(out);
+        if (decoded === out) break;
+        out = decoded;
+      } catch (_) {
+        break;
+      }
+    }
+    return /(?:https?:\/\/|\/\/)[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/i.test(out);
   }
 
   function navigationUrlWithoutNestedValues(value) {
@@ -896,7 +936,7 @@
     const cleanParams = new URLSearchParams();
     let changed = false;
     for (const [name, rawValue] of url.searchParams) {
-      if (decodedNestedUrlCandidate(name) || (rawValue && decodedNestedUrlCandidate(rawValue))) {
+      if (nestedUrlEvidenceInValue(name) || (rawValue && nestedUrlEvidenceInValue(rawValue))) {
         changed = true;
         continue;
       }
@@ -907,7 +947,7 @@
       const hashHasNestedValue = url.hash.slice(1).split(/[&#/]/).some((piece) => {
         if (!piece) return false;
         const separator = piece.indexOf("=");
-        return decodedNestedUrlCandidate(separator > 0 ? piece.slice(separator + 1) : piece);
+        return nestedUrlEvidenceInValue(separator > 0 ? piece.slice(separator + 1) : piece);
       });
       if (hashHasNestedValue) {
         url.hash = "";
@@ -2452,7 +2492,16 @@
   }
 
   function networkActionableRules(url, method, kind, includeConditional, kindsOverride = null) {
-    const positive = networkBlockMatches(networkBlockData.entries, url, method, kind, kindsOverride);
+    let positive = networkBlockMatches(networkBlockData.entries, url, method, kind, kindsOverride);
+    if (!positive.length && popupInfrastructureHostMatches(url.hostname)) {
+      // Simple unscoped host blocks are enforced by Safari and are therefore not
+      // duplicated in the compact Advanced payload. Reintroduce only the small
+      // popup-infrastructure subset here so proactive script/image/frame hooks
+      // can neuter the resource and remove its shell even when the browser's
+      // static block is invisible to the page hook. Exported simple exceptions
+      // below still veto this synthetic positive exactly like a normal rule.
+      positive = [{ popupInfrastructure: true }];
+    }
     if (!positive.length) return [];
     const actionable = positive.filter((entry) => includeConditional || !entry.conditional);
     if (!actionable.length) return [];
@@ -3173,6 +3222,10 @@
     }
   }
 
+  function popupInfrastructureBlockedUrl(value, kind) {
+    return popupInfrastructureUrl(value) && networkBlockRules(value, "GET", kind).some((entry) => entry.popupInfrastructure);
+  }
+
   function frameStillHasInitialEmptyDocument(node) {
     try {
       const frameDocument = node.contentDocument;
@@ -3186,6 +3239,7 @@
 
   function collapsePopupInfrastructureElementShell(node) {
     try { node.style.setProperty("display", "none", "important"); } catch (_) {}
+    try { collapseBlockedResourceShell(node); } catch (_) {}
     // These hosts are unscoped popup/ad infrastructure, so even a successful or
     // cached load is still an ad embed. Hide its immediate compact placeholder as
     // well; otherwise a 300x250/under-player blank space remains when the Cosmetic
@@ -3206,7 +3260,7 @@
   function schedulePopupInfrastructureFrameShellCheck(node) {
     if (!isFrameElement(node) || popupInfrastructureFrameChecks.has(node)) return;
     const src = node.getAttribute("src") || "";
-    if (!popupInfrastructureUrl(src)) return;
+    if (!popupInfrastructureBlockedUrl(src, "subdocument")) return;
     popupInfrastructureFrameChecks.add(node);
     collapsePopupInfrastructureElementShell(node);
     // Popup-infrastructure iframes blocked by Safari often fire neither error
@@ -3691,10 +3745,11 @@
     // is confined to the intended service.
     const headerRules = allHeaderRules.filter((entry) => /[a-z0-9][a-z0-9-]{1,}\\[.][a-z0-9][a-z0-9-]{1,}/i.test(String(entry?.target || "")));
     const blockedRules = networkBlockRules(url, "GET", "script");
-    const popupInfrastructure = popupInfrastructureUrl(url);
+    const popupInfrastructure = popupInfrastructureUrl(url) && blockedRules.some((entry) => entry.popupInfrastructure);
     const blocked = blockedRules.length > 0 || popupInfrastructure;
     if (!rules.length && !headerRules.length && !blocked) return null;
-    const replacement = popupInfrastructure ? "noopjs" : preferredRedirectEntry(networkRedirectRules(url, "GET", "script"))?.replacement || "";
+    const redirectReplacement = preferredRedirectEntry(networkRedirectRules(url, "GET", "script"))?.replacement || "";
+    const replacement = popupInfrastructure ? redirectReplacement || "noopjs" : redirectReplacement;
     const orderedDefer = node?.hasAttribute?.("defer") && !node?.hasAttribute?.("async");
     return { url, original: String(value), rules, headerRules, blocked, replacement, popupInfrastructure, orderedDefer, started: false, running: false, finished: false };
   }
@@ -3715,6 +3770,26 @@
     try { nativeScriptSrcSet.call(node, state.original); } catch (_) {}
   }
 
+  function installPopupInfrastructureScriptSurrogate(value) {
+    try {
+      const url = new URL(String(value || ""), location.href);
+      if (!popupInfrastructureUrl(url)) return;
+      const path = url.pathname.toLowerCase();
+      if (popupInfrastructureHostMatches(url.hostname) && url.hostname.endsWith("myavlive.com") && path.endsWith("/widgets/spot/lib.js") && typeof window.StripchatSpot === "undefined") {
+        // The inpage loader polls forever when this library never installs its
+        // constructor. A successful no-op API preserves the page's completion
+        // path without mounting the advertisement.
+        window.StripchatSpot = class {
+          constructor() {}
+          mount() { return this; }
+          unmount() {}
+          close() {}
+          destroy() {}
+        };
+      }
+    } catch (_) {}
+  }
+
   async function rewriteScriptNode(node, state) {
     if (state.running || state.finished) return;
     state.running = true;
@@ -3729,6 +3804,7 @@
       });
     };
     if (state.blocked) {
+      if (state.popupInfrastructure) installPopupInfrastructureScriptSurrogate(state.url);
       const surrogate = surrogateForRedirectResource(state.replacement);
       if (surrogate) {
         // A JavaScript redirect resource is a successful neutered response, not
