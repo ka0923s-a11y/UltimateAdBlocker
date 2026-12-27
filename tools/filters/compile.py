@@ -449,6 +449,9 @@ def parse_options(text: str) -> dict:
             opts["hide_off"] = opts["hide_off"] or "generic"
         elif o in ("elemhide", "ehide"):
             opts["hide_off"] = "all"
+        elif name.startswith("reason="):
+            # uBO badware documentation metadata; never a filtering semantic.
+            continue
         else:
             raise Skip(f"option:{name.split('=')[0]}")
     return opts
