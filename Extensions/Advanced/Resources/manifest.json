@@ -36,7 +36,8 @@
   "permissions": [
     "activeTab",
     "nativeMessaging",
-    "scripting"
+    "scripting",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "*://*/*"

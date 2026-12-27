@@ -94,6 +94,14 @@ if background_scripts[:4]!=['advanced-css-rules.js','advanced-scriptlet-rules.js
  err('Advanced: rule data must load before background.js')
 def assigned_json(path,prefix):
  text=path.read_text()
+ # Payloads are emitted as JSON.parse("<encoded-json>") scripts: parsing the
+ # double-encoded string is cheaper per frame than compiling a giant object
+ # literal. Validate by unwrapping both layers.
+ if text.startswith(prefix.split('=')[0].rstrip()+'=JSON.parse('):
+  try:
+   inner=json.loads(text[text.index('JSON.parse(')+len('JSON.parse('):text.rindex(');')])
+   return json.loads(inner)
+  except Exception as e: err(f'{path.name}: invalid json {e}'); return []
  if not text.startswith(prefix) or not text.rstrip().endswith(';'):
   err(f'{path.name}: bad assignment wrapper'); return []
  try: return json.loads(text[len(prefix):].strip()[:-1])

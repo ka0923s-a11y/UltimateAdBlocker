@@ -653,3 +653,56 @@ browser.runtime.onMessage.addListener((message, sender) => {
   }
   return undefined;
 });
+
+// declarativeNetRequest hardening (Safari 26+). Every batch is independent and
+// failure-tolerant: surfaces a given Safari build lacks are skipped without
+// affecting the rest, so this is a pure progressive enhancement.
+(function installDnrHardening() {
+  const api = (typeof browser !== "undefined" ? browser : globalThis.chrome) || {};
+  const dnr = api.declarativeNetRequest;
+  if (!dnr || typeof dnr.updateSessionRules !== "function") return;
+  const allTypes = [
+    "main_frame", "sub_frame", "stylesheet", "script", "image", "font",
+    "object", "xmlhttprequest", "ping", "csp_report", "media", "websocket", "other",
+  ];
+  const batches = [
+    // Global Privacy Control opt-out signal.
+    [{ id: 91001, priority: 2, action: { type: "modifyHeaders", requestHeaders: [{ header: "sec-gpc", operation: "set", value: "1" }] }, condition: { urlFilter: "*", resourceTypes: allTypes } }],
+    // Attribution Reporting measurement channel removal.
+    [{ id: 91002, priority: 2, action: { type: "modifyHeaders",
+      requestHeaders: [{ header: "attribution-reporting-eligible", operation: "remove" }],
+      responseHeaders: [
+        { header: "attribution-reporting-register-source", operation: "remove" },
+        { header: "attribution-reporting-register-trigger", operation: "remove" },
+        { header: "attribution-reporting-register-os-source", operation: "remove" },
+        { header: "attribution-reporting-register-os-trigger", operation: "remove" },
+      ] }, condition: { urlFilter: "*", resourceTypes: allTypes } }],
+    // Topics measurement header removal.
+    [{ id: 91003, priority: 2, action: { type: "modifyHeaders", responseHeaders: [{ header: "observe-browsing-topics", operation: "remove" }] }, condition: { urlFilter: "*", resourceTypes: allTypes } }],
+    // Disable the ad-measurement API surface in documents themselves.
+    [{ id: 91004, priority: 2, action: { type: "modifyHeaders", responseHeaders: [{ header: "permissions-policy", operation: "append", value: "attribution-reporting=(), browsing-topics=(), run-ad-auction=(), join-ad-interest-group=(), private-state-token-issuance=(), private-state-token-redemption=(), private-aggregation=()" }] }, condition: { urlFilter: "*", resourceTypes: ["main_frame", "sub_frame"] } }],
+  ];
+  const tryInstall = (addRules) => {
+    let result;
+    try {
+      result = dnr.updateSessionRules({ addRules });
+    } catch (_) {
+      return;
+    }
+    if (!result || typeof result.catch !== "function") return;
+    result.catch(() => {
+      // Some builds reject individual resource types rather than the action;
+      // retry once without the type restriction before giving up.
+      const degraded = addRules.map((rule) => {
+        const condition = Object.assign({}, rule.condition);
+        delete condition.resourceTypes;
+        return Object.assign({}, rule, { condition });
+      });
+      try {
+        const again = dnr.updateSessionRules({ addRules: degraded });
+        if (again && typeof again.catch === "function") again.catch(() => {});
+      } catch (_) {}
+    });
+  };
+  for (const addRules of batches) tryInstall(addRules);
+})();

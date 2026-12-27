@@ -1352,6 +1352,17 @@ def advanced_filter_lines(path: Path, cache: Path, list_order: list[str] | None 
     return _ADVANCED_FILTER_TEXTS[key].get(path, "").splitlines()
 
 
+def js_payload_text(varname: str, payload) -> str:
+    """Emit a payload script using JSON.parse instead of an object literal.
+
+    Payloads are megabytes of data parsed in every frame at document_start.
+    Object literals compile to bytecode, costing roughly twice the parse time
+    and more memory than a JSON string parsed with JSON.parse.
+    """
+    text = json.dumps(payload, separators=(",", ":"), ensure_ascii=True)
+    return "globalThis." + varname + "=JSON.parse(" + json.dumps(text) + ");\n"
+
+
 def compile_advanced_injections(cache: Path, list_order: list[str] | None = None) -> list[dict]:
     """Compile AdGuard CSS-injection rules for the optional Advanced web extension.
 
@@ -3891,43 +3902,23 @@ def main() -> int:
     advanced = compile_advanced_injections(cache, list(config["lists"]))
     advanced_dest = ROOT / "Extensions/Advanced/Resources/advanced-css-rules.js"
     advanced_dest.parent.mkdir(parents=True, exist_ok=True)
-    advanced_dest.write_text(
-        "globalThis.ultimateBlockerCssRules = "
-        + json.dumps(advanced, separators=(",", ":"))
-        + ";\n"
-    )
+    advanced_dest.write_text(js_payload_text("ultimateBlockerCssRules", advanced))
 
     advanced_scriptlets = compile_advanced_scriptlets(cache, list(config["lists"])) + compile_advanced_surrogates(cache, list(config["lists"]))
     scriptlet_count = sum(len(item["scriptlets"]) for item in advanced_scriptlets)
     scriptlet_dest = ROOT / "Extensions/Advanced/Resources/advanced-scriptlet-rules.js"
-    scriptlet_dest.write_text(
-        "globalThis.ultimateBlockerScriptletRules = "
-        + json.dumps(advanced_scriptlets, separators=(",", ":"))
-        + ";\n"
-    )
+    scriptlet_dest.write_text(js_payload_text("ultimateBlockerScriptletRules", advanced_scriptlets))
     early_scriptlets = filter_early_scriptlets(advanced_scriptlets)
     early_scriptlet_dest = ROOT / "Extensions/Advanced/Resources/advanced-scriptlet-core-rules.js"
-    early_scriptlet_dest.write_text(
-        "globalThis.ultimateBlockerScriptletCoreRules = "
-        + json.dumps(early_scriptlet_payload(early_scriptlets), separators=(",", ":"))
-        + ";\n"
-    )
+    early_scriptlet_dest.write_text(js_payload_text("ultimateBlockerScriptletCoreRules", early_scriptlet_payload(early_scriptlets)))
     inline_scripts = compile_advanced_inline(cache, list(config["lists"]))
     inline_count = sum(len(item["scripts"]) for item in inline_scripts)
     inline_dest = ROOT / "Extensions/Advanced/Resources/advanced-inline-rules.js"
-    inline_dest.write_text(
-        "globalThis.ultimateBlockerInlineRules = "
-        + json.dumps(preindexed_domain_payload(inline_scripts), separators=(",", ":"))
-        + ";\n"
-    )
+    inline_dest.write_text(js_payload_text("ultimateBlockerInlineRules", preindexed_domain_payload(inline_scripts)))
     procedural = compile_advanced_procedural(cache, list(config["lists"]))
     procedural_count = sum(len(item["rules"]) for item in procedural)
     procedural_dest = ROOT / "Extensions/Advanced/Resources/advanced-procedural-rules.js"
-    procedural_dest.write_text(
-        "globalThis.ultimateBlockerProceduralRules = "
-        + json.dumps(preindexed_domain_payload(procedural), separators=(",", ":"))
-        + ";\n"
-    )
+    procedural_dest.write_text(js_payload_text("ultimateBlockerProceduralRules", preindexed_domain_payload(procedural)))
     removeparams = compile_advanced_removeparams(cache, list(config["lists"]))
     urlskips = compile_advanced_urlskips(cache, list(config["lists"]))
     uritransforms = compile_advanced_uritransforms(cache, list(config["lists"]))
@@ -3962,11 +3953,7 @@ def main() -> int:
     navigation_block_count = len(navigation_blocks["entries"])
     network_block_count = len(network_blocks["entries"]) + len(network_blocks.get("popupHosts", []))
     removeparam_dest = ROOT / "Extensions/Advanced/Resources/advanced-removeparam-rules.js"
-    removeparam_dest.write_text(
-        "globalThis.ultimateBlockerRemoveparamRules = "
-        + json.dumps(removeparams, separators=(",", ":"))
-        + ";\n"
-    )
+    removeparam_dest.write_text(js_payload_text("ultimateBlockerRemoveparamRules", removeparams))
     total_advanced = (
         len(advanced) + scriptlet_count + inline_count + procedural_count
         + removeparam_count + urlskip_count + uritransform_count + replace_count
