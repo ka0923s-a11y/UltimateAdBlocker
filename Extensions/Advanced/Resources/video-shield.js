@@ -23,6 +23,19 @@
     return host === domain || host.endsWith("." + domain);
   }
 
+  const popupInfrastructureHosts = new Set((removeparamRules.networkBlock || {}).popupInfrastructureHosts || []);
+
+  function popupInfrastructureHostMatches(host) {
+    let current = String(host || "").toLowerCase().replace(/\.$/, "");
+    while (current) {
+      if (popupInfrastructureHosts.has(current)) return true;
+      const dot = current.indexOf(".");
+      if (dot < 0) break;
+      current = current.slice(dot + 1);
+    }
+    return false;
+  }
+
   function pageHost() {
     return location.hostname.toLowerCase().replace(/\.$/, "");
   }
@@ -573,6 +586,10 @@
       && !(navigationBlockData.exceptions || []).some(navigationBlockMatches);
     if (!navigationPositive && !networkNavigationRules().length) return;
     try { window.stop(); } catch (_) {}
+    // A matching popup is a blocked advertisement, not a document the user
+    // needs to close manually. Safari only honors this for script-opened
+    // windows; same-tab navigations simply continue through the blanking path.
+    try { if (window.opener) window.close(); } catch (_) {}
     try {
       document.open();
       document.write("<!doctype html><title>Blocked</title>");
@@ -765,17 +782,21 @@
     return types.includes(kind);
   }
 
-  const nestedRedirectParameterNames = new Set([
-    "url", "u", "uri", "link", "target", "dest", "destination", "redirect", "redirect_url",
-    "redirecturi", "redirect_uri", "redir", "return", "returnurl", "return_url", "continue",
-    "next", "to", "go", "out", "click", "clickurl", "adurl", "landing", "landingurl",
-    "r", "ad", "ads", "uurl", "targeturl", "target_url", "encoded_url", "eurl",
-    "redurl", "red_url", "href", "site", "page", "frame", "src", "jump", "tourl",
-    "to_url", "ad_url", "click_url", "landing_url", "outurl", "out_url",
-  ]);
-
   function decodedNestedUrlCandidate(value) {
     let out = String(value || "").trim();
+    if (/%u[0-9a-f]{4}/i.test(out)) {
+      try { out = unescape(out); } catch (_) {}
+    }
+    if (/^(?:\\x[0-9a-f]{2})+$/i.test(out)) {
+      let decoded = "";
+      for (const part of out.match(/\\x[0-9a-f]{2}/gi) || []) decoded += String.fromCharCode(parseInt(part.slice(2), 16));
+      out = decoded;
+    }
+    if (/^(?:\\u[0-9a-f]{4})+$/i.test(out)) {
+      let decoded = "";
+      for (const part of out.match(/\\u[0-9a-f]{4}/gi) || []) decoded += String.fromCharCode(parseInt(part.slice(2), 16));
+      out = decoded;
+    }
     for (let round = 0; round < 3; round += 1) {
       if (/^https?:\/\//i.test(out) || out.startsWith("//")) return out;
       if (!/%[0-9a-f]{2}/i.test(out)) break;
@@ -787,9 +808,11 @@
         break;
       }
     }
-    if (!/^https?:\/\//i.test(out) && !out.startsWith("//") && /^[a-z0-9_-]{12,}={0,2}$/i.test(out)) {
+    if (!/^https?:\/\//i.test(out) && !out.startsWith("//") && /^[a-z0-9+/_ -]{12,}={0,2}$/i.test(out)) {
       try {
-        const base64 = out.replace(/-/g, "+").replace(/_/g, "/");
+        // URLSearchParams represents a literal "+" as a space. Popunder
+        // wrappers often use either standard base64 or base64url here.
+        const base64 = out.replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
         const decoded = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
         if (/^https?:\/\//i.test(decoded) || decoded.startsWith("//")) out = decoded;
       } catch (_) {}
@@ -798,6 +821,12 @@
       let decoded = "";
       for (let index = 0; index < out.length; index += 2) decoded += String.fromCharCode(parseInt(out.slice(index, index + 2), 16));
       if (/^https?:\/\//i.test(decoded) || decoded.startsWith("//")) out = decoded;
+    }
+    if (!/^https?:\/\//i.test(out) && !out.startsWith("//") && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?(?:[/?#]|$)/i.test(out)) {
+      // Many click wrappers strip the scheme before encoding the destination
+      // (`u=ad.example%2Fclick`). Treat only an obvious dotted host as a nested
+      // target; ordinary relative words still cannot match network rules here.
+      return "//" + out;
     }
     return /^https?:\/\//i.test(out) || out.startsWith("//") ? out : "";
   }
@@ -812,8 +841,13 @@
     }
     if (!/^https?:$/.test(url.protocol)) return [];
     const encodedCandidates = new Set();
+    // Parameter names change constantly (`u`, `target_url`, `r`, custom IDs).
+    // Popup navigations are rare, so inspect every query key/value rather than
+    // relying on an incomplete redirect-parameter allowlist. Values still only
+    // matter when they decode to a URL that independently matches an ad rule.
     for (const [name, rawValue] of url.searchParams) {
-      if (nestedRedirectParameterNames.has(name.toLowerCase())) encodedCandidates.add(rawValue);
+      if (name.length > 10) encodedCandidates.add(name);
+      if (rawValue) encodedCandidates.add(rawValue);
     }
     for (const segment of url.pathname.split("/")) {
       if (segment) encodedCandidates.add(segment);
@@ -822,7 +856,7 @@
       if (!piece) continue;
       const separator = piece.indexOf("=");
       if (separator > 0) {
-        if (nestedRedirectParameterNames.has(piece.slice(0, separator).toLowerCase())) encodedCandidates.add(piece.slice(separator + 1));
+        encodedCandidates.add(piece.slice(separator + 1));
       } else {
         encodedCandidates.add(piece);
       }
@@ -914,35 +948,125 @@
     };
   }
 
-  function createBlockedPopupSham() {
-    // Last-resort synchronous popup object for document_start moments before an
-    // element root exists. It is intentionally inert, but satisfies the common
-    // popup.closed/opener/close/focus/location probes that otherwise treat null
-    // as a failed player window and abort playback.
-    let closed = false;
-    const locationSham = {
+  function createPopupLocationSham() {
+    return {
       href: "about:blank",
+      origin: "null",
+      protocol: "about:",
+      host: "",
+      hostname: "",
+      port: "",
+      pathname: "blank",
+      search: "",
+      hash: "",
       assign() {},
       replace() {},
       reload() {},
       toString() { return "about:blank"; },
     };
+  }
+
+  function createPopupElementSham(tagName = "div") {
+    return {
+      tagName: tagName.toUpperCase(),
+      nodeName: tagName.toUpperCase(),
+      style: {},
+      children: [],
+      childNodes: [],
+      attributes: {},
+      innerHTML: "",
+      textContent: "",
+      appendChild(child) { this.children.push(child); this.childNodes.push(child); return child; },
+      removeChild(child) {
+        this.children = this.children.filter((item) => item !== child);
+        this.childNodes = this.childNodes.filter((item) => item !== child);
+        return child;
+      },
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      getAttribute(name) { return this.attributes[name] ?? null; },
+      removeAttribute(name) { delete this.attributes[name]; },
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent() { return false; },
+      remove() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      getBoundingClientRect() { return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
+    };
+  }
+
+  function createPopupDocumentSham(locationSham) {
     const documentSham = {
       URL: "about:blank",
+      documentURI: "about:blank",
+      baseURI: "about:blank",
+      readyState: "complete",
+      visibilityState: "visible",
+      hidden: false,
       location: locationSham,
       open() {},
       write() {},
       writeln() {},
       close() {},
+      createElement(tagName) { return createPopupElementSham(tagName); },
+      createElementNS(_namespace, tagName) { return createPopupElementSham(tagName); },
+      createTextNode(text) { return { textContent: String(text ?? ""), nodeValue: String(text ?? "") }; },
+      getElementById() { return null; },
+      getElementsByTagName() { return []; },
+      getElementsByClassName() { return []; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent() { return false; },
+      hasFocus() { return false; },
     };
+    documentSham.documentElement = createPopupElementSham("html");
+    documentSham.head = createPopupElementSham("head");
+    documentSham.body = createPopupElementSham("body");
+    documentSham.documentElement.appendChild(documentSham.head);
+    documentSham.documentElement.appendChild(documentSham.body);
+    return documentSham;
+  }
+
+  function createBlockedPopupSham(popupName = "") {
+    // Last-resort synchronous popup object for document_start moments before an
+    // element root exists. It is intentionally inert, but satisfies the common
+    // popup.closed/opener/close/focus/location probes that otherwise treat null
+    // as a failed player window and abort playback.
+    let closed = false;
+    const locationSham = createPopupLocationSham();
+    const documentSham = createPopupDocumentSham(locationSham);
     const sham = {
       opener: window,
       length: 0,
+      name: String(popupName || ""),
+      status: "",
+      innerWidth: window.innerWidth || 0,
+      innerHeight: window.innerHeight || 0,
+      outerWidth: window.outerWidth || window.innerWidth || 0,
+      outerHeight: window.outerHeight || window.innerHeight || 0,
+      screenX: window.screenX || 0,
+      screenY: window.screenY || 0,
+      screenLeft: window.screenLeft || window.screenX || 0,
+      screenTop: window.screenTop || window.screenY || 0,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      screen: {
+        width: window.screen?.width || 0,
+        height: window.screen?.height || 0,
+        availWidth: window.screen?.availWidth || window.screen?.width || 0,
+        availHeight: window.screen?.availHeight || window.screen?.height || 0,
+        availLeft: window.screen?.availLeft || 0,
+        availTop: window.screen?.availTop || 0,
+        colorDepth: window.screen?.colorDepth || 24,
+        pixelDepth: window.screen?.pixelDepth || 24,
+      },
       location: locationSham,
       document: documentSham,
       close() { closed = true; },
       focus() {},
       blur() {},
+      open() { return createBlockedPopupSham(); },
       postMessage() {},
       moveTo() {},
       moveBy() {},
@@ -952,54 +1076,134 @@
       scrollBy() {},
       stop() {},
       print() {},
+      alert() {},
+      confirm() { return false; },
+      prompt() { return null; },
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent() { return false; },
+      setTimeout() { return 0; },
+      clearTimeout() {},
+      setInterval() { return 0; },
+      clearInterval() {},
+      requestAnimationFrame() { return 0; },
+      cancelAnimationFrame() {},
+      queueMicrotask() {},
     };
     sham.window = sham;
     sham.self = sham;
     sham.top = sham;
     sham.parent = sham;
     sham.frames = sham;
+    sham.frameElement = null;
+    documentSham.defaultView = sham;
     try { Object.defineProperty(sham, "closed", { configurable: true, get: () => closed }); } catch (_) {}
     return sham;
   }
 
-  function createBlockedPopupDecoy() {
+  let activeBlockedPopupDecoys = 0;
+
+  function createBlockedPopupDecoy(popupName = "") {
     // Many video sites open a first-party/player window and an ad window from
     // the same play click. A bare null is treated as "browser blocked the
     // player popup" and playback aborts even though only the ad was blocked.
-    // Return a short-lived same-origin about:blank frame instead. It is hidden,
-    // never navigated to the advertisement, and gives the page the Window-like
-    // object it expects while the real popup stays closed.
+    // Use a real about:blank Window object only as a typed backing object, then
+    // detach it before returning. A live frame would be enumerable through
+    // window.frames and could be navigated into a hidden ad iframe.
     try {
+      if (activeBlockedPopupDecoys >= 8) return createBlockedPopupSham(popupName);
       const root = document.documentElement;
-      if (!root) return createBlockedPopupSham();
+      if (!root) return createBlockedPopupSham(popupName);
       const frame = document.createElement("iframe");
       frame.setAttribute("aria-hidden", "true");
+      if (popupName) frame.name = String(popupName);
       frame.tabIndex = -1;
       frame.src = "about:blank";
       frame.style.cssText = "position:fixed;width:1px;height:1px;top:-2px;left:-2px;border:0;opacity:0;pointer-events:none";
       root.appendChild(frame);
       const popup = frame.contentWindow;
-      if (!popup) {
-        frame.remove();
-        return createBlockedPopupSham();
-      }
+      frame.remove();
+      if (!popup) return createBlockedPopupSham(popupName);
       let closed = false;
-      try { Object.defineProperty(popup, "closed", { configurable: true, get: () => closed || !frame.isConnected }); } catch (_) {}
+      let expired = false;
+      activeBlockedPopupDecoys += 1;
+      let resourcesReleased = false;
+      const releaseResources = () => {
+        if (resourcesReleased) return;
+        resourcesReleased = true;
+        activeBlockedPopupDecoys = Math.max(0, activeBlockedPopupDecoys - 1);
+      };
+      const locationSham = createPopupLocationSham();
+      const documentSham = createPopupDocumentSham(locationSham);
+      const geometrySham = {
+        innerWidth: window.innerWidth || 0,
+        innerHeight: window.innerHeight || 0,
+        outerWidth: window.outerWidth || window.innerWidth || 0,
+        outerHeight: window.outerHeight || window.innerHeight || 0,
+        screenX: window.screenX || 0,
+        screenY: window.screenY || 0,
+        screenLeft: window.screenLeft || window.screenX || 0,
+        screenTop: window.screenTop || window.screenY || 0,
+        devicePixelRatio: window.devicePixelRatio || 1,
+      };
+      const screenSham = {
+        width: window.screen?.width || 0,
+        height: window.screen?.height || 0,
+        availWidth: window.screen?.availWidth || window.screen?.width || 0,
+        availHeight: window.screen?.availHeight || window.screen?.height || 0,
+        availLeft: window.screen?.availLeft || 0,
+        availTop: window.screen?.availTop || 0,
+        colorDepth: window.screen?.colorDepth || 24,
+        pixelDepth: window.screen?.pixelDepth || 24,
+      };
+      const closePopup = () => {
+        closed = true;
+        releaseResources();
+      };
+      let proxiedPopup = null;
       try {
-        Object.defineProperty(popup, "close", {
-          configurable: true,
-          value: () => {
-            closed = true;
-            frame.remove();
+        proxiedPopup = new Proxy(popup, {
+          get(target, property) {
+            if (property === "location") return locationSham;
+            if (property === "document") return documentSham;
+            if (property === "close") return closePopup;
+            if (property === "closed") return closed || expired;
+            if (property === "name") return String(popupName || "");
+            if (property in geometrySham) return geometrySham[property];
+            if (property === "screen") return screenSham;
+            if (property === "opener") return window;
+            if (property === "frameElement") return null;
+            if (property === "window" || property === "self" || property === "top" || property === "parent" || property === "frames") return proxiedPopup;
+            if (property === "open") return () => createBlockedPopupSham();
+            try {
+              const value = Reflect.get(target, property, target);
+              return typeof value === "function" && !value.prototype ? value.bind(target) : value;
+            } catch (_) {
+              return undefined;
+            }
+          },
+          set(target, property, value) {
+            if (property === "location") return true;
+            try { return Reflect.set(target, property, value); } catch (_) { return true; }
           },
         });
-      } catch (_) {}
-      try { Object.defineProperty(popup, "opener", { value: window, configurable: true }); } catch (_) {}
-      try { Object.defineProperty(popup, "frameElement", { value: null, configurable: true }); } catch (_) {}
-      setTimeout(() => frame.remove(), 10000);
-      return popup;
+        documentSham.defaultView = proxiedPopup;
+        // Some engines enforce proxy invariants for unforgeable Window members.
+        // Fall back to the plain sham rather than returning a navigable decoy.
+        void proxiedPopup.location;
+        void proxiedPopup.document;
+        void proxiedPopup.window;
+      } catch (_) {
+        releaseResources();
+        return createBlockedPopupSham(popupName);
+      }
+      setTimeout(() => {
+        expired = true;
+        releaseResources();
+      }, 10000);
+      return proxiedPopup;
     } catch (_) {
-      return createBlockedPopupSham();
+      return createBlockedPopupSham(popupName);
     }
   }
 
@@ -1083,10 +1287,10 @@
     }
   }
 
-  function blockedPopupPlaybackResult() {
+  function blockedPopupPlaybackResult(popupName = "") {
     suppressPopupFocusEventsUntil = Date.now() + 1500;
     preservePlayingMediaAfterPopupInterception();
-    return createBlockedPopupDecoy();
+    return createBlockedPopupDecoy(popupName);
   }
 
   const nativeWindowOpen = window.open;
@@ -1098,7 +1302,7 @@
           if (original.trim()) {
             const cleaned = sanitizedNavigationUrl(original, location.href);
             const targetName = args.length < 2 || args[1] == null || String(args[1]) === "" ? "_blank" : String(args[1]);
-            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return navigationCreatesPopup(targetName) ? blockedPopupPlaybackResult() : null;
+            if (blockedDocumentNavigationUrl(cleaned || original, "GET", targetName)) return navigationCreatesPopup(targetName) ? blockedPopupPlaybackResult(targetName) : null;
             if (!navigationCreatesPopup(targetName)) {
               const emulated = emulateNonPopupWindowOpen(cleaned || original, targetName);
               if (emulated) return emulated;
@@ -1120,7 +1324,7 @@
                 // real window.open implementation. Convert that null result to the
                 // same playback-safe decoy even when a static rule was not exported
                 // to the JavaScript fallback matcher.
-                return blockedPopupPlaybackResult();
+                return blockedPopupPlaybackResult(targetName);
               }
             } catch (_) {}
           }
@@ -2340,9 +2544,9 @@
     return typedRedirectReplacementUrls.get(key);
   }
 
-  function blockedReplacementUrl(value, kind, fallback) {
+  function blockedReplacementUrl(value, kind, fallback, precomputedRules = null) {
     if (!value) return "";
-    const rules = networkBlockRules(value, "GET", kind);
+    const rules = precomputedRules || networkBlockRules(value, "GET", kind);
     if (!rules.length) {
       const cleaned = sanitizedSubresourceUrl(value, kind);
       return cleaned && cleaned !== absolutePageUrl(value) ? cleaned : "";
@@ -2466,12 +2670,63 @@
   const nativeImageSrcSet = imageSrcDescriptor?.set;
   const nativeImageSrcsetSet = imageSrcsetDescriptor?.set;
 
+  const blockedResourceElements = new WeakSet();
+
+  function collapseBlockedResourceShell(node, requireShell = false) {
+    if (!(node instanceof Element)) return false;
+    // Network blocking leaves the ad element's box and often a close button in
+    // a small fixed/absolute shell. Collapse only compact shells that contain
+    // no real media/control content; never walk into large page layout.
+    let shell = null;
+    let current = node.parentElement;
+    for (let depth = 0; current && depth < 3; depth += 1, current = current.parentElement) {
+      try {
+        if (current.querySelector("video,audio,canvas,select,input,textarea")) continue;
+        if (current.children.length > 5 || (current.textContent || "").trim().length > 40) continue;
+        const style = window.getComputedStyle ? window.getComputedStyle(current) : null;
+        if (!style || (style.position !== "fixed" && style.position !== "absolute")) continue;
+        const rect = current.getBoundingClientRect();
+        if (rect.width > 520 || rect.height > 420) continue;
+        shell = current;
+        break;
+      } catch (_) {}
+    }
+    if (requireShell && !shell) return false;
+    try { node.style.setProperty("display", "none", "important"); } catch (_) {}
+    if (shell) {
+      try { shell.style.setProperty("display", "none", "important"); } catch (_) {}
+    }
+    return true;
+  }
+
+  // Safari's static blocker cannot tell the MAIN-world hook which simple
+  // host rule stopped an image/frame. Its error event is still visible, though.
+  // Collapse only the compact fixed/absolute shells typical of popunder and
+  // in-page ad widgets; ordinary content images and media players are outside
+  // that shape and keep their normal error handling.
+  window.addEventListener("error", (event) => {
+    const node = event.target;
+    if (!(node instanceof Element)) return;
+    const name = node.localName;
+    if (name === "img" || name === "iframe" || name === "frame" || name === "object" || name === "embed") {
+      collapseBlockedResourceShell(node, true);
+    }
+  }, true);
+
   function prepareImageNetworkBlock(node) {
     if (!(node instanceof HTMLImageElement)) return;
     try {
+      if (blockedResourceElements.has(node)) collapseBlockedResourceShell(node);
       const src = node.getAttribute("src") || "";
-      const replacement = src ? blockedReplacementUrl(src, "image", transparentPixelUrl) : "";
-      if (replacement && nativeImageSrcSet) nativeImageSrcSet.call(node, replacement);
+      const srcRules = src ? networkBlockRules(src, "GET", "image") : [];
+      const replacement = src ? blockedReplacementUrl(src, "image", transparentPixelUrl, srcRules) : "";
+      if (replacement && nativeImageSrcSet) {
+        nativeImageSrcSet.call(node, replacement);
+        if (srcRules.length) {
+          blockedResourceElements.add(node);
+          collapseBlockedResourceShell(node);
+        }
+      }
       const srcset = node.getAttribute("srcset") || "";
       const filtered = filteredImageSrcset(srcset);
       if (filtered !== null && nativeImageSrcsetSet) nativeImageSrcsetSet.call(node, filtered);
@@ -2484,8 +2739,15 @@
       enumerable: imageSrcDescriptor.enumerable,
       get() { return imageSrcDescriptor.get.call(this); },
       set(value) {
-        const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl);
-      if (replacement) return nativeImageSrcSet.call(this, replacement);
+        const rules = networkBlockRules(value, "GET", "image");
+        const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl, rules);
+        if (replacement) {
+          if (rules.length) {
+            blockedResourceElements.add(this);
+            collapseBlockedResourceShell(this);
+          }
+          return nativeImageSrcSet.call(this, replacement);
+        }
         return nativeImageSrcSet.call(this, value);
       },
     });
@@ -2505,8 +2767,15 @@
   HTMLImageElement.prototype.setAttribute = function ultimateBlockerImageSetAttribute(name, value) {
     const lower = String(name).toLowerCase();
     if (lower === "src") {
-      const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl);
-      if (replacement) return nativeImageSetAttribute.call(this, "src", replacement);
+      const rules = networkBlockRules(value, "GET", "image");
+      const replacement = blockedReplacementUrl(value, "image", transparentPixelUrl, rules);
+      if (replacement) {
+        if (rules.length) {
+          blockedResourceElements.add(this);
+          collapseBlockedResourceShell(this);
+        }
+        return nativeImageSetAttribute.call(this, "src", replacement);
+      }
     }
     if (lower === "srcset") {
       const filtered = filteredImageSrcset(value);
@@ -2839,12 +3108,62 @@
     return frameElementPrototypes.some((prototype) => node instanceof prototype.constructor);
   }
 
+  const popupInfrastructureFrameChecks = new WeakSet();
+
+  function popupInfrastructureFrameUrl(value) {
+    try {
+      const url = new URL(String(value || ""), location.href);
+      return /^https?:$/.test(url.protocol) && popupInfrastructureHostMatches(url.hostname);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function frameStillHasInitialEmptyDocument(node) {
+    try {
+      const frameDocument = node.contentDocument;
+      if (!frameDocument || frameDocument.URL !== "about:blank") return false;
+      const body = frameDocument.body;
+      return !body || (!(body.textContent || "").trim() && !body.children.length);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function schedulePopupInfrastructureFrameShellCheck(node) {
+    if (!isFrameElement(node) || popupInfrastructureFrameChecks.has(node)) return;
+    const src = node.getAttribute("src") || "";
+    if (!popupInfrastructureFrameUrl(src)) return;
+    popupInfrastructureFrameChecks.add(node);
+    // Popup-infrastructure iframes blocked by Safari often fire neither error
+    // nor load in WebKit. Their browsing context remains the initial empty
+    // about:blank document, while a successfully loaded cross-origin document
+    // is inaccessible from the opener page. The compact host list is limited
+    // to unscoped popup-ad hosts, so a delayed empty-document check is a
+    // strong signal rather than a generic slow-frame heuristic.
+    setTimeout(() => {
+      try {
+        if (!node.isConnected || !frameStillHasInitialEmptyDocument(node)) return;
+        collapseBlockedResourceShell(node, true);
+      } catch (_) {}
+    }, 1800);
+  }
+
   function prepareIframeNetworkBlock(node) {
     if (!isFrameElement(node)) return;
     try {
+      if (blockedResourceElements.has(node)) collapseBlockedResourceShell(node);
       const src = node.getAttribute("src") || "";
-      const replacement = src ? blockedReplacementUrl(src, "subdocument", "about:blank") : "";
-      if (replacement) node.setAttribute("src", replacement);
+      schedulePopupInfrastructureFrameShellCheck(node);
+      const srcRules = src ? networkBlockRules(src, "GET", "subdocument") : [];
+      const replacement = src ? blockedReplacementUrl(src, "subdocument", "about:blank", srcRules) : "";
+      if (replacement) {
+        node.setAttribute("src", replacement);
+        if (srcRules.length) {
+          blockedResourceElements.add(node);
+          collapseBlockedResourceShell(node);
+        }
+      }
     } catch (_) {}
   }
 
@@ -2857,17 +3176,37 @@
         enumerable: descriptor.enumerable,
         get() { return descriptor.get.call(this); },
         set(value) {
-          const replacement = blockedReplacementUrl(value, "subdocument", "about:blank");
-          return nativeSet.call(this, replacement || value);
+          const rules = networkBlockRules(value, "GET", "subdocument");
+          const replacement = blockedReplacementUrl(value, "subdocument", "about:blank", rules);
+          if (replacement && rules.length) {
+            blockedResourceElements.add(this);
+            collapseBlockedResourceShell(this);
+          }
+          const result = nativeSet.call(this, replacement || value);
+          schedulePopupInfrastructureFrameShellCheck(this);
+          return result;
         },
       });
     }
     const nativeSetAttribute = prototype.setAttribute;
     if (typeof nativeSetAttribute === "function") {
       prototype.setAttribute = function ultimateBlockerFrameSetAttribute(name, value) {
-        if (String(name).toLowerCase() === "src") {
-          const replacement = blockedReplacementUrl(value, "subdocument", "about:blank");
-          if (replacement) return nativeSetAttribute.call(this, "src", replacement);
+        const lower = String(name).toLowerCase();
+        let result;
+        if (lower === "src") {
+          const rules = networkBlockRules(value, "GET", "subdocument");
+          const replacement = blockedReplacementUrl(value, "subdocument", "about:blank", rules);
+          if (replacement) {
+            if (rules.length) {
+              blockedResourceElements.add(this);
+              collapseBlockedResourceShell(this);
+            }
+            result = nativeSetAttribute.call(this, "src", replacement);
+          } else {
+            result = nativeSetAttribute.apply(this, arguments);
+          }
+          schedulePopupInfrastructureFrameShellCheck(this);
+          return result;
         }
         return nativeSetAttribute.apply(this, arguments);
       };
@@ -6226,17 +6565,22 @@
         window.getComputedStyle = function patchedAdBaitComputedStyle(element, pseudoElement) {
           const style = Reflect.apply(originalGetComputedStyle, window, [element, pseudoElement]);
           if (pseudoElement || !adMeasurementBait(element)) return style;
+          const hidden = () => style.display === "none" || style.visibility === "hidden" || style.opacity === "0";
           return new Proxy(style, {
             get(target, property) {
               if (property === "display" && target.display === "none") return "block";
               if (property === "visibility" && target.visibility === "hidden") return "visible";
               if (property === "opacity" && target.opacity === "0") return "1";
+              if (property === "width" && hidden()) return "300px";
+              if (property === "height" && hidden()) return "250px";
               if (property === "getPropertyValue") {
                 return (name) => {
                   const key = String(name || "").toLowerCase();
                   if (key === "display" && target.display === "none") return "block";
                   if (key === "visibility" && target.visibility === "hidden") return "visible";
                   if (key === "opacity" && target.opacity === "0") return "1";
+                  if (key === "width" && hidden()) return "300px";
+                  if (key === "height" && hidden()) return "250px";
                   return target.getPropertyValue(key);
                 };
               }

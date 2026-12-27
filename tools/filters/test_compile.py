@@ -1084,6 +1084,20 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(len(out["exceptions"]), 1)
         self.assertEqual(out["exceptions"][0]["types"], ["popup"])
 
+    def test_popup_infrastructure_hosts_are_compact_and_unscoped(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "||popupad.example^\n"
+                "||popupad.example^$popup\n"
+                "||scoped.example^$domain=video.example\n"
+                "||scoped.example^$popup\n"
+                "||popup-only.example^$popup\n"
+            )
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
+        self.assertEqual(out["popupInfrastructureHosts"], ["popupad.example"])
+
     def test_simple_noop_media_redirect_is_exported_for_neutral_media_recovery(self):
         import tempfile
         from pathlib import Path

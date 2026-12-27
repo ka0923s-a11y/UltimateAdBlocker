@@ -1,6 +1,6 @@
 {
   "advanced": {
-    "bytes": 6708594,
+    "bytes": 6745563,
     "cspRules": 119,
     "cssRules": 6168,
     "headerBlockRules": 53,
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-27T00:17:07+00:00",
+  "generatedAt": "2026-12-27T02:20:21+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "9432f369fbea0776bed3d1806adf6023526d6f10fa4ad619f3fc308a82a13d7e"
+  "rulesVersion": "d7e51de2fc4f4db4531ebd885a2f4b7bea031a6b2d5c9f3efe93372f59f877eb"
 }

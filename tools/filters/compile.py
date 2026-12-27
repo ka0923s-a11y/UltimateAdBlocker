@@ -2671,6 +2671,13 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     # directly interact with an exported simple redirect are needed here.
     positive_simple_redirect_patterns: set[str] = set()
     positive_simple_popup_patterns: set[str] = set()
+    positive_simple_popup_hosts: set[str] = set()
+    positive_unscoped_typeless_hosts: set[str] = set()
+
+    def bare_host_rule_host(pattern: str) -> str:
+        match = re.fullmatch(r"\|\|([a-z0-9.-]+\.[a-z0-9-]+)\^", pattern.strip().lower())
+        return match.group(1) if match else ""
+
     for path in paths:
         if not path.exists():
             continue
@@ -2682,8 +2689,13 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             if len(pattern) > 2 and pattern.startswith("/") and pattern.endswith("/"):
                 continue
             parts = [part.strip() for part in split_modifier_options(opts_text) if part.strip()]
+            host_pattern = bare_host_rule_host(pattern)
             if any(part.lower() in {"popup", "popunder"} for part in parts if "=" not in part) and pattern.strip() not in ("", "*"):
                 positive_simple_popup_patterns.add(pattern.strip())
+                if host_pattern:
+                    positive_simple_popup_hosts.add(host_pattern)
+            if host_pattern and not parts:
+                positive_unscoped_typeless_hosts.add(host_pattern)
             for part in parts:
                 bare_key = part.split("=", 1)[0].lower().lstrip("~")
                 if bare_key in ("redirect", "rewrite") and "=" in part:
@@ -2888,6 +2900,12 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
     return {
         "entries": [compact_advanced_rule_entry(entry) for entry in positive],
         "exceptions": [compact_advanced_rule_entry(entry) for entry in exceptions],
+        # Hosts with both an unscoped typeless block and a popup rule are almost
+        # always popunder/ad infrastructure. Safari blocks those subresource
+        # requests itself; the compact host list only lets the page hook collapse
+        # the empty fixed shell left behind. Keeping this as plain hostnames
+        # avoids shipping thousands of duplicate regex entries into every frame.
+        "popupInfrastructureHosts": sorted(positive_simple_popup_hosts & positive_unscoped_typeless_hosts),
     }
 
 
