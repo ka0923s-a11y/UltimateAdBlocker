@@ -43,14 +43,22 @@ youtube.com##ytm-companion-slot
 ||es344.com^$popup
 ||juneworewyjyna.com^
 ||juneworewyjyna.com^$popup
+||myavlive.com^
+||myavlive.com^$popup
 ||creative.myavlive.com^
 ||creative.myavlive.com^$popup
+||mavrtracktor.com^$popup
+||greentrafsa.com^$popup
+||bit.ly/3VNYsPK^
+||bit.ly/3VNYsPK^$popup
 ||partwithner.com^
 ||partwithner.com^$popup
 ||pxltag.com^
 ||uuidksinc.net^
 ||thequizgo.com^
 ||thequizgo.com^$popup
+||tsyndicate.com^
+||tsyndicate.com^$popup
 ||mayzaent.com^$popup
 ##iframe[src*="medialhot.shop"]
 ##div:has(> iframe[src*="medialhot.shop"])
@@ -69,6 +77,15 @@ youtube.com##ytm-companion-slot
 ##iframe[src*="creative.myavlive.com"]
 ##div:has(> iframe[src*="creative.myavlive.com"])
 ##div:has(> div > iframe[src*="creative.myavlive.com"])
+##iframe[src*="myavlive.com"]
+##div:has(> iframe[src*="myavlive.com"])
+##div:has(> div > iframe[src*="myavlive.com"])
+##iframe[src*="mavrtracktor.com"]
+##div:has(> iframe[src*="mavrtracktor.com"])
+##div:has(> div > iframe[src*="mavrtracktor.com"])
+##iframe[src*="greentrafsa.com"]
+##div:has(> iframe[src*="greentrafsa.com"])
+##div:has(> div > iframe[src*="greentrafsa.com"])
 ##img[src*="partwithner.com"]
 ##a:has(> img[src*="partwithner.com"])
 ##div:has(> a > img[src*="partwithner.com"])

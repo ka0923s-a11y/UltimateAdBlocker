@@ -586,10 +586,6 @@
       && !(navigationBlockData.exceptions || []).some(navigationBlockMatches);
     if (!navigationPositive && !networkNavigationRules().length) return;
     try { window.stop(); } catch (_) {}
-    // A matching popup is a blocked advertisement, not a document the user
-    // needs to close manually. Safari only honors this for script-opened
-    // windows; same-tab navigations simply continue through the blanking path.
-    try { if (window.opener) window.close(); } catch (_) {}
     try {
       document.open();
       document.write("<!doctype html><title>Blocked</title>");
@@ -831,6 +827,14 @@
     return /^https?:\/\//i.test(out) || out.startsWith("//") ? out : "";
   }
 
+  const nestedRedirectParameterNames = new Set([
+    "url", "u", "uri", "link", "target", "dest", "destination", "redirect", "redirect_url",
+    "redirecturi", "redirect_uri", "redir", "return", "returnurl", "return_url", "continue",
+    "next", "to", "go", "out", "click", "clickurl", "adurl", "landing", "landingurl",
+    "r", "uurl", "targeturl", "target_url", "encoded_url", "eurl", "redurl", "red_url",
+    "href", "jump", "tourl", "to_url", "ad_url", "click_url", "landing_url", "outurl", "out_url",
+  ]);
+
   function nestedPopupRedirectUrls(value, baseUrl, depth = 0) {
     if (depth > 2) return [];
     let url;
@@ -841,13 +845,15 @@
     }
     if (!/^https?:$/.test(url.protocol)) return [];
     const encodedCandidates = new Set();
-    // Parameter names change constantly (`u`, `target_url`, `r`, custom IDs).
-    // Popup navigations are rare, so inspect every query key/value rather than
-    // relying on an incomplete redirect-parameter allowlist. Values still only
-    // matter when they decode to a URL that independently matches an ad rule.
+    // A normal player/watch popup can legitimately carry ad or measurement URLs
+    // in its configuration. Only scan arbitrary values when the wrapper itself
+    // looks like a redirect/pop endpoint; explicit redirect parameter names and
+    // encoded path segments remain strong evidence on any popup URL.
+    const redirectLikeWrapper = /(?:^|[\/._-])(?:pop|popup|popunder|smartpop|redirect|redir|out|go|jump|click|track|link|gate|away|exit|adserver|ads?)(?:[\/._?-]|$)/i.test(url.pathname);
     for (const [name, rawValue] of url.searchParams) {
-      if (name.length > 10) encodedCandidates.add(name);
-      if (rawValue) encodedCandidates.add(rawValue);
+      const knownRedirectName = nestedRedirectParameterNames.has(name.toLowerCase());
+      if (redirectLikeWrapper && name.length > 10) encodedCandidates.add(name);
+      if (rawValue && (knownRedirectName || redirectLikeWrapper)) encodedCandidates.add(rawValue);
     }
     for (const segment of url.pathname.split("/")) {
       if (segment) encodedCandidates.add(segment);
@@ -856,8 +862,8 @@
       if (!piece) continue;
       const separator = piece.indexOf("=");
       if (separator > 0) {
-        encodedCandidates.add(piece.slice(separator + 1));
-      } else {
+        if (redirectLikeWrapper || nestedRedirectParameterNames.has(piece.slice(0, separator).toLowerCase())) encodedCandidates.add(piece.slice(separator + 1));
+      } else if (redirectLikeWrapper) {
         encodedCandidates.add(piece);
       }
     }
@@ -880,14 +886,50 @@
     return found;
   }
 
+  function navigationUrlWithoutNestedValues(value) {
+    let url;
+    try {
+      url = new URL(value, location.href);
+    } catch (_) {
+      return value;
+    }
+    const cleanParams = new URLSearchParams();
+    let changed = false;
+    for (const [name, rawValue] of url.searchParams) {
+      if (decodedNestedUrlCandidate(name) || (rawValue && decodedNestedUrlCandidate(rawValue))) {
+        changed = true;
+        continue;
+      }
+      cleanParams.append(name, rawValue);
+    }
+    if (changed) url.search = cleanParams.toString();
+    if (url.hash) {
+      const hashHasNestedValue = url.hash.slice(1).split(/[&#/]/).some((piece) => {
+        if (!piece) return false;
+        const separator = piece.indexOf("=");
+        return decodedNestedUrlCandidate(separator > 0 ? piece.slice(separator + 1) : piece);
+      });
+      if (hashHasNestedValue) {
+        url.hash = "";
+        changed = true;
+      }
+    }
+    return changed ? url.href : value;
+  }
+
   function blockedDocumentNavigationUrl(value, method, target) {
     if (!value) return false;
     const kind = navigationKindForTarget(target);
     const popup = navigationCreatesPopup(target);
     const upperMethod = String(method || "GET").toUpperCase();
-    if (permissionNetworkDenied(value)
-      || methodBlockRules(value, upperMethod, kind).length > 0
-      || networkNavigationBlockRules(value, upperMethod, kind, popup).length > 0) return true;
+    // Broad popup/ad regexes must not treat every URL embedded in a player
+    // popup's configuration as the popup destination itself. Remove nested
+    // URL-valued query/hash pieces for the direct test; redirect-like wrappers
+    // are still caught by the deliberate nested-target pass below.
+    const directValue = popup ? navigationUrlWithoutNestedValues(value) : value;
+    if (permissionNetworkDenied(directValue)
+      || methodBlockRules(directValue, upperMethod, kind).length > 0
+      || networkNavigationBlockRules(directValue, upperMethod, kind, popup).length > 0) return true;
     // Ad networks increasingly hide the real target inside a same-site popup
     // wrapper such as /pop?url=https%3A%2F%2Fad.example%2F.... Safari's popup
     // rule engine only sees the wrapper URL, so evaluate common nested redirect
@@ -949,21 +991,28 @@
   }
 
   function createPopupLocationSham() {
-    return {
-      href: "about:blank",
-      origin: "null",
-      protocol: "about:",
-      host: "",
-      hostname: "",
-      port: "",
-      pathname: "blank",
-      search: "",
-      hash: "",
+    const locationSham = {
       assign() {},
       replace() {},
       reload() {},
       toString() { return "about:blank"; },
     };
+    // Keep the decoy at about:blank even if page code assigns location.href.
+    // A no-op setter preserves the normal Window behavior of not throwing while
+    // never letting the advertisement URL back into the popup object.
+    for (const [property, value] of [
+      ["href", "about:blank"], ["origin", "null"], ["protocol", "about:"],
+      ["host", ""], ["hostname", ""], ["port", ""], ["pathname", "blank"],
+      ["search", ""], ["hash", ""],
+    ]) {
+      Object.defineProperty(locationSham, property, {
+        configurable: false,
+        enumerable: true,
+        get: () => value,
+        set() {},
+      });
+    }
+    return locationSham;
   }
 
   function createPopupElementSham(tagName = "div") {
@@ -2684,7 +2733,9 @@
         if (current.querySelector("video,audio,canvas,select,input,textarea")) continue;
         if (current.children.length > 5 || (current.textContent || "").trim().length > 40) continue;
         const style = window.getComputedStyle ? window.getComputedStyle(current) : null;
-        if (!style || (style.position !== "fixed" && style.position !== "absolute")) continue;
+        const classTokens = typeof current.className === "string" ? current.className.split(/\s+/) : [];
+        const utilityPositioned = classTokens.some((token) => token === "fixed" || token === "absolute" || token.endsWith(":fixed") || token.endsWith(":absolute"));
+        if ((!style || (style.position !== "fixed" && style.position !== "absolute")) && !utilityPositioned) continue;
         const rect = current.getBoundingClientRect();
         if (rect.width > 520 || rect.height > 420) continue;
         shell = current;
@@ -2700,16 +2751,19 @@
   }
 
   // Safari's static blocker cannot tell the MAIN-world hook which simple
-  // host rule stopped an image/frame. Its error event is still visible, though.
-  // Collapse only the compact fixed/absolute shells typical of popunder and
-  // in-page ad widgets; ordinary content images and media players are outside
-  // that shape and keep their normal error handling.
+  // host rule stopped an image. Its error event is still visible, though.
+  // Restrict this generic path to images: iframe/object failures can belong to
+  // a legitimate video embed, while iframe ad shells are handled through the
+  // much narrower popup-infrastructure host check below. Retry briefly because
+  // utility CSS such as Tailwind's `fixed` class may not be loaded yet when a
+  // blocked image errors at document_start.
   window.addEventListener("error", (event) => {
     const node = event.target;
-    if (!(node instanceof Element)) return;
-    const name = node.localName;
-    if (name === "img" || name === "iframe" || name === "frame" || name === "object" || name === "embed") {
-      collapseBlockedResourceShell(node, true);
+    if (!(node instanceof HTMLImageElement)) return;
+    for (const delay of [0, 350, 1200]) {
+      setTimeout(() => {
+        try { collapseBlockedResourceShell(node, true); } catch (_) {}
+      }, delay);
     }
   }, true);
 
@@ -3110,7 +3164,7 @@
 
   const popupInfrastructureFrameChecks = new WeakSet();
 
-  function popupInfrastructureFrameUrl(value) {
+  function popupInfrastructureUrl(value) {
     try {
       const url = new URL(String(value || ""), location.href);
       return /^https?:$/.test(url.protocol) && popupInfrastructureHostMatches(url.hostname);
@@ -3130,11 +3184,31 @@
     }
   }
 
+  function collapsePopupInfrastructureElementShell(node) {
+    try { node.style.setProperty("display", "none", "important"); } catch (_) {}
+    // These hosts are unscoped popup/ad infrastructure, so even a successful or
+    // cached load is still an ad embed. Hide its immediate compact placeholder as
+    // well; otherwise a 300x250/under-player blank space remains when the Cosmetic
+    // blocker extension is disabled or the selector arrives too late.
+    let current = node.parentElement;
+    for (let depth = 0; current && depth < 2; depth += 1, current = current.parentElement) {
+      try {
+        if (current.querySelector("video,audio,canvas,select,input,textarea")) continue;
+        if (current.children.length > 3 || (current.textContent || "").trim().length > 40) continue;
+        const rect = current.getBoundingClientRect();
+        if (rect.width > 1100 || rect.height > 500) continue;
+        current.style.setProperty("display", "none", "important");
+        break;
+      } catch (_) {}
+    }
+  }
+
   function schedulePopupInfrastructureFrameShellCheck(node) {
     if (!isFrameElement(node) || popupInfrastructureFrameChecks.has(node)) return;
     const src = node.getAttribute("src") || "";
-    if (!popupInfrastructureFrameUrl(src)) return;
+    if (!popupInfrastructureUrl(src)) return;
     popupInfrastructureFrameChecks.add(node);
+    collapsePopupInfrastructureElementShell(node);
     // Popup-infrastructure iframes blocked by Safari often fire neither error
     // nor load in WebKit. Their browsing context remains the initial empty
     // about:blank document, while a successfully loaded cross-origin document
@@ -3609,17 +3683,35 @@
     const url = absolutePageUrl(value);
     if (!/^https?:/.test(url)) return null;
     const rules = scriptReplaceRules(url);
-    const headerRules = headerBlockRules(url, "GET", "script");
+    const allHeaderRules = headerBlockRules(url, "GET", "script");
+    // Generic random-domain header rules otherwise match ordinary CDN hostnames
+    // too. Preflighting those parser-created player scripts changes defer into
+    // async execution and can race page initialization before the header check
+    // even fails. Keep preflight for host-specific header rules, where the cost
+    // is confined to the intended service.
+    const headerRules = allHeaderRules.filter((entry) => /[a-z0-9][a-z0-9-]{1,}\\[.][a-z0-9][a-z0-9-]{1,}/i.test(String(entry?.target || "")));
     const blockedRules = networkBlockRules(url, "GET", "script");
-    const blocked = blockedRules.length > 0;
+    const popupInfrastructure = popupInfrastructureUrl(url);
+    const blocked = blockedRules.length > 0 || popupInfrastructure;
     if (!rules.length && !headerRules.length && !blocked) return null;
-    const replacement = preferredRedirectEntry(networkRedirectRules(url, "GET", "script"))?.replacement || "";
-    return { url, original: String(value), rules, headerRules, blocked, replacement, started: false, running: false, finished: false };
+    const replacement = popupInfrastructure ? "noopjs" : preferredRedirectEntry(networkRedirectRules(url, "GET", "script"))?.replacement || "";
+    const orderedDefer = node?.hasAttribute?.("defer") && !node?.hasAttribute?.("async");
+    return { url, original: String(value), rules, headerRules, blocked, replacement, popupInfrastructure, orderedDefer, started: false, running: false, finished: false };
+  }
+
+  function restoreScriptExecutionOrder(node, state) {
+    if (!state?.orderedDefer) return;
+    // Removing and restoring a parser script's src makes its force-async flag
+    // visible through `.async`. Explicitly clearing it preserves the original
+    // defer ordering so deferred player libraries still run before
+    // DOMContentLoaded instead of racing the page's inline bootstrap.
+    try { node.async = false; } catch (_) {}
   }
 
   function restoreScriptNode(node, state) {
     if (!state || state.finished) return;
     state.finished = true;
+    restoreScriptExecutionOrder(node, state);
     try { nativeScriptSrcSet.call(node, state.original); } catch (_) {}
   }
 
@@ -3652,6 +3744,7 @@
         const blobUrl = redirectReplacementUrl("noopjs", state.url);
         node.addEventListener("load", () => URL.revokeObjectURL(blobUrl), { once: true });
         node.addEventListener("error", () => URL.revokeObjectURL(blobUrl), { once: true });
+        restoreScriptExecutionOrder(node, state);
         try { nativeScriptSrcSet.call(node, blobUrl); } catch (_) {}
         return;
       }
@@ -3678,6 +3771,7 @@
       state.finished = true;
       node.addEventListener("load", () => URL.revokeObjectURL(blobUrl), { once: true });
       node.addEventListener("error", () => URL.revokeObjectURL(blobUrl), { once: true });
+      restoreScriptExecutionOrder(node, state);
       nativeScriptSrcSet.call(node, blobUrl);
     } catch (_) {
       restoreScriptNode(node, state);
@@ -3701,6 +3795,7 @@
       }
       scriptRewriteStates.set(node, state);
     }
+    if (state.popupInfrastructure) collapsePopupInfrastructureElementShell(node);
     if (state.started || state.finished) return;
     state.started = true;
     try { node.removeAttribute("src"); } catch (_) {}
@@ -3723,6 +3818,7 @@
         const state = scriptRewriteStateFor(this, value);
         if (state) {
           scriptRewriteStates.set(this, state);
+          if (state.popupInfrastructure) collapsePopupInfrastructureElementShell(this);
           if (this.isConnected) {
             state.started = true;
             queueMicrotask(() => rewriteScriptNode(this, state));
@@ -3764,6 +3860,7 @@
           const state = scriptRewriteStateFor(this, value);
           if (state) {
             scriptRewriteStates.set(this, state);
+            if (state.popupInfrastructure) collapsePopupInfrastructureElementShell(this);
             if (this.isConnected) {
               state.started = true;
               queueMicrotask(() => rewriteScriptNode(this, state));

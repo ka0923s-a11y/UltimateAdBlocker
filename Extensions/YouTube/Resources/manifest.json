@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "UltimateBlocker for YouTube",
   "description": "Removes ads from YouTube and adds Picture in Picture and background playback.",
-  "version": "1.53",
+  "version": "1.54",
   "icons": {
     "48": "icon-48.png",
     "96": "icon-96.png",
