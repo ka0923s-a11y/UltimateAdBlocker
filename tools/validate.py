@@ -208,6 +208,11 @@ else:
    if not isinstance(entry,dict) or ('target' in entry and not isinstance(entry['target'],str)):
     err(f'advanced-removeparam-rules.js: bad {section} entry')
     break
+ network_block=advanced_url_rules.get('networkBlock',{})
+ for host_key in ('popupHosts','popupExceptionHosts','popupInfrastructureHosts'):
+  hosts=network_block.get(host_key) if isinstance(network_block,dict) else None
+  if not isinstance(hosts,list) or any(not isinstance(host,str) or not re.fullmatch(r'[a-z0-9.-]+',host) or host.startswith(('.','-')) or host.endswith(('.','-')) for host in hosts):
+   err(f'advanced-removeparam-rules.js: bad {host_key} structure')
  surrogate_redirects=advanced_url_rules.get('surrogateRedirects')
  if not isinstance(surrogate_redirects,dict) or not surrogate_redirects or any(not isinstance(value,list) or len(value)!=2 or not isinstance(value[0],str) or not isinstance(value[1],list) for value in surrogate_redirects.values()):
   err('advanced-removeparam-rules.js: bad surrogateRedirects structure')
@@ -222,7 +227,7 @@ else:
   'headerBlockRules':len(advanced_url_rules['headerBlock']['entries']),
   'permissionRules':len(advanced_url_rules['permissions']['entries']),
   'navigationBlockRules':len(advanced_url_rules['navigationBlock']['entries']),
-  'networkBlockRules':len(advanced_url_rules['networkBlock']['entries']),
+  'networkBlockRules':len(advanced_url_rules['networkBlock']['entries'])+len(advanced_url_rules['networkBlock'].get('popupHosts',[])),
  }
  for key,count in expected_counts.items():
   if manifest.get('advanced',{}).get(key)!=count: err(f'advanced manifest {key} mismatch')

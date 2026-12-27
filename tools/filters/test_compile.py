@@ -1026,6 +1026,21 @@ class AdvancedScriptlets(unittest.TestCase):
         self.assertEqual(len(out["entries"]), 1)
         self.assertIn("rotator", out["entries"][0]["target"])
 
+    def test_simple_surrogate_redirect_is_exported_with_exact_exception(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.txt").write_text(
+                "||popads.net/pop.js$script,redirect=popads.net.js\n"
+                "@@||popads.net/pop.js$script,domain=allowed.example\n"
+            )
+            out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
+        self.assertEqual(len(out["entries"]), 1)
+        self.assertEqual(out["entries"][0]["replacement"], "popads.net.js")
+        self.assertEqual(out["entries"][0]["types"], ["script"])
+        self.assertEqual(len(out["exceptions"]), 1)
+        self.assertEqual(out["exceptions"][0]["domains"], ["allowed.example"])
+
     def test_redirect_rule_is_marked_conditional_in_advanced_network_entries(self):
         import tempfile
         from pathlib import Path
@@ -1060,16 +1075,22 @@ class AdvancedScriptlets(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "list.txt").write_text(
-                "||popads.example^$popup,domain=video.example\n"
+                "||popads.example^$popup\n"
+                "||scopedpop.example^$popup,domain=video.example\n"
+                "@@||popads.example^$popup\n"
                 "@@||popads.example^$popup,domain=allowed.example\n"
                 "||video.example/openad.js$script,popup\n"
             )
             out = c.compile_advanced_network_blocks(Path(tmp), include_builtin=False)
         self.assertEqual(len(out["entries"]), 2)
         self.assertEqual(out["entries"][0]["types"], ["popup"])
+        self.assertEqual(out["entries"][0]["domains"], ["video.example"])
         self.assertEqual(out["entries"][1]["types"], ["popup", "script"])
+        self.assertEqual(out["popupHosts"], ["popads.example"])
+        self.assertEqual(out["popupExceptionHosts"], ["popads.example"])
         self.assertEqual(len(out["exceptions"]), 1)
         self.assertEqual(out["exceptions"][0]["types"], ["popup"])
+        self.assertEqual(out["exceptions"][0]["domains"], ["allowed.example"])
 
     def test_popup_infrastructure_hosts_are_compact_and_unscoped(self):
         import tempfile

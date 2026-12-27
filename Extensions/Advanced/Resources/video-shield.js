@@ -5,6 +5,39 @@
   if (globalThis.ultimateBlockerVideoShield) return;
   globalThis.ultimateBlockerVideoShield = true;
 
+  // Proxies and prototype hooks are otherwise easy anti-adblock evidence:
+  // a proxied native function stringifies without its name, while replacement
+  // functions expose their JavaScript source. Preserve normal toString behavior
+  // for all other functions and only mask APIs replaced by this shield.
+  const nativeFunctionToString = Function.prototype.toString;
+  const nativeFunctionDisguises = new WeakMap();
+  function disguiseNativeFunction(fn, target, updateIdentity = false) {
+    if (typeof fn !== "function" || typeof target !== "function") return fn;
+    nativeFunctionDisguises.set(fn, target);
+    if (updateIdentity) {
+      try { Object.defineProperty(fn, "name", { value: target.name || "", configurable: true }); } catch (_) {}
+      try { Object.defineProperty(fn, "length", { value: target.length || 0, configurable: true }); } catch (_) {}
+    }
+    return fn;
+  }
+  function disguiseReplacedAccessors(object, property, nativeDescriptor) {
+    const descriptor = Object.getOwnPropertyDescriptor(object, property);
+    if (!descriptor || !nativeDescriptor) return;
+    if (descriptor.get && nativeDescriptor.get) disguiseNativeFunction(descriptor.get, nativeDescriptor.get, true);
+    if (descriptor.set && nativeDescriptor.set) disguiseNativeFunction(descriptor.set, nativeDescriptor.set, true);
+  }
+  function ultimateBlockerFunctionToString() {
+    const target = nativeFunctionDisguises.get(this);
+    if (target) return "function" + (target.name ? " " + target.name : "") + "() { [native code] }";
+    if (this === ultimateBlockerFunctionToString) return "function toString() { [native code] }";
+    return nativeFunctionToString.call(this);
+  }
+  try {
+    Object.defineProperty(ultimateBlockerFunctionToString, "name", { value: "toString", configurable: true });
+    Object.defineProperty(ultimateBlockerFunctionToString, "length", { value: 0, configurable: true });
+    Function.prototype.toString = ultimateBlockerFunctionToString;
+  } catch (_) {}
+
 
   // uBO `$removeparam` cannot stop Safari's first network request, but doing this
   // at document_start still prevents page scripts and later SPA state from reading
@@ -23,17 +56,24 @@
     return host === domain || host.endsWith("." + domain);
   }
 
-  const popupInfrastructureHosts = new Set((removeparamRules.networkBlock || {}).popupInfrastructureHosts || []);
+  const networkBlockPayload = removeparamRules.networkBlock || {};
+  const popupInfrastructureHosts = new Set(networkBlockPayload.popupInfrastructureHosts || []);
+  const popupBlockHosts = new Set(networkBlockPayload.popupHosts || []);
+  const popupExceptionHosts = new Set(networkBlockPayload.popupExceptionHosts || []);
 
-  function popupInfrastructureHostMatches(host) {
+  function hostSuffixSetMatches(hosts, host) {
     let current = String(host || "").toLowerCase().replace(/\.$/, "");
     while (current) {
-      if (popupInfrastructureHosts.has(current)) return true;
+      if (hosts.has(current)) return true;
       const dot = current.indexOf(".");
       if (dot < 0) break;
       current = current.slice(dot + 1);
     }
     return false;
+  }
+
+  function popupInfrastructureHostMatches(host) {
+    return hostSuffixSetMatches(popupInfrastructureHosts, host);
   }
 
   function pageHost() {
@@ -1028,6 +1068,7 @@
       if (cleaned && cleaned !== this.action) this.action = cleaned;
       return nativeFormSubmit.call(this);
     };
+    disguiseNativeFunction(HTMLFormElement.prototype.submit, nativeFormSubmit, true);
   }
 
   function createPopupLocationSham() {
@@ -1384,7 +1425,7 @@
 
   const nativeWindowOpen = window.open;
   if (typeof nativeWindowOpen === "function") {
-    window.open = new Proxy(nativeWindowOpen, {
+    window.open = disguiseNativeFunction(new Proxy(nativeWindowOpen, {
       apply(target, thisArg, args) {
         if (typeof args[0] === "string" || args[0] instanceof URL) {
           const original = String(args[0]);
@@ -1420,26 +1461,26 @@
         }
         return opened;
       },
-    });
+    }), nativeWindowOpen);
   }
   const nativePushState = history.pushState;
   if (typeof nativePushState === "function") {
-    history.pushState = new Proxy(nativePushState, {
+    history.pushState = disguiseNativeFunction(new Proxy(nativePushState, {
       apply(target, thisArg, args) {
         cleanUrlArgument(args, 2);
         const result = Reflect.apply(target, thisArg, args);
         stripLocationTrackingParams();
         return result;
       },
-    });
+    }), nativePushState);
   }
   if (typeof nativeReplaceState === "function") {
-    history.replaceState = new Proxy(nativeReplaceState, {
+    history.replaceState = disguiseNativeFunction(new Proxy(nativeReplaceState, {
       apply(target, thisArg, args) {
         cleanUrlArgument(args, 2);
         return Reflect.apply(target, thisArg, args);
       },
-    });
+    }), nativeReplaceState);
   }
 
   function adXmlKind(url) {
@@ -2491,25 +2532,34 @@
     return found;
   }
 
+  function networkKindsIncludePopup(kind, kindsOverride) {
+    return (kindsOverride || [kind]).includes("popup");
+  }
+
   function networkActionableRules(url, method, kind, includeConditional, kindsOverride = null) {
     let positive = networkBlockMatches(networkBlockData.entries, url, method, kind, kindsOverride);
-    if (!positive.length && popupInfrastructureHostMatches(url.hostname)) {
+    const popupKinds = networkKindsIncludePopup(kind, kindsOverride);
+    const compactPopupPositive = popupKinds && hostSuffixSetMatches(popupBlockHosts, url.hostname);
+    if (popupInfrastructureHostMatches(url.hostname)) {
       // Simple unscoped host blocks are enforced by Safari and are therefore not
       // duplicated in the compact Advanced payload. Reintroduce only the small
       // popup-infrastructure subset here so proactive script/image/frame hooks
       // can neuter the resource and remove its shell even when the browser's
       // static block is invisible to the page hook. Exported simple exceptions
       // below still veto this synthetic positive exactly like a normal rule.
-      positive = [{ popupInfrastructure: true }];
+      positive.push({ popupInfrastructure: true });
     }
+    if (compactPopupPositive) positive.push({ compactPopupHost: true });
     if (!positive.length) return [];
     const actionable = positive.filter((entry) => includeConditional || !entry.conditional);
     if (!actionable.length) return [];
     const exceptions = networkBlockMatches(networkBlockData.exceptions, url, method, kind, kindsOverride);
+    const compactPopupException = popupKinds && hostSuffixSetMatches(popupExceptionHosts, url.hostname);
+    const hasException = exceptions.length > 0 || compactPopupException;
     if (actionable.some((entry) => entry.important)) {
       return exceptions.some((entry) => entry.important) ? [] : actionable;
     }
-    return exceptions.length ? [] : actionable;
+    return hasException ? [] : actionable;
   }
 
   function networkUrlForKind(value, kind) {
@@ -2886,6 +2936,7 @@
     }
     return nativeImageSetAttribute.call(this, name, value);
   };
+  disguiseNativeFunction(HTMLImageElement.prototype.setAttribute, nativeImageSetAttribute, true);
 
   function isImageInput(node) {
     return node instanceof HTMLInputElement && String(node.getAttribute("type") || "").toLowerCase() === "image";
@@ -2937,6 +2988,7 @@
       if (lower === "type") prepareInputImageNetworkBlock(this);
       return result;
     };
+    disguiseNativeFunction(HTMLInputElement.prototype.setAttribute, nativeInputSetAttribute, true);
   }
 
   const sourceSrcsetDescriptor = Object.getOwnPropertyDescriptor(HTMLSourceElement.prototype, "srcset");
@@ -2979,6 +3031,7 @@
         }
         return nativeSvgImageSetAttribute.apply(this, arguments);
       };
+      disguiseNativeFunction(SVGImageElement.prototype.setAttribute, nativeSvgImageSetAttribute, true);
     }
   }
 
@@ -3014,6 +3067,7 @@
       }
       return nativeTrackSetAttribute.apply(this, arguments);
     };
+    disguiseNativeFunction(HTMLTrackElement.prototype.setAttribute, nativeTrackSetAttribute, true);
   }
 
   function blockedStyleUrl(value) {
@@ -3127,6 +3181,7 @@
       if (lower === "rel" || lower === "as") prepareStyleNetworkBlock(this);
       return result;
     };
+    disguiseNativeFunction(HTMLLinkElement.prototype.setAttribute, nativeLinkSetAttribute, true);
   }
 
   for (const property of ["rel", "as"]) {
@@ -3199,6 +3254,7 @@
       }
       return nativeSetAttribute.apply(this, arguments);
     };
+    disguiseNativeFunction(prototype.setAttribute, nativeSetAttribute, true);
   }
 
   function blockedIframeUrl(value) {
@@ -3338,6 +3394,7 @@
         }
         return nativeSetAttribute.apply(this, arguments);
       };
+      disguiseNativeFunction(prototype.setAttribute, nativeSetAttribute, true);
     }
   }
 
@@ -3464,7 +3521,7 @@
 
   const nativeFetch = window.fetch;
   if (typeof nativeFetch === "function") {
-    window.fetch = new Proxy(nativeFetch, {
+    window.fetch = disguiseNativeFunction(new Proxy(nativeFetch, {
       apply(target, thisArg, args) {
         let url = requestUrl(args[0]);
         const method = args[1]?.method || (typeof args[0] === "object" ? args[0]?.method : "") || "GET";
@@ -3526,7 +3583,7 @@
           return filterPlaylistResponse(response, url, method);
         });
       },
-    });
+    }), nativeFetch);
   }
 
 
@@ -3906,6 +3963,7 @@
         nativeScriptSrcSet.call(this, state ? value : cleanedScriptSubresourceUrl(value) || value);
       },
     });
+    disguiseReplacedAccessors(HTMLScriptElement.prototype, "src", scriptSrcDescriptor);
 
     const hookInsertion = (object, name, collect) => {
       const original = object?.[name];
@@ -3917,6 +3975,7 @@
             return Reflect.apply(target, thisArg, args);
           },
         });
+        disguiseNativeFunction(object[name], original);
       } catch (_) {}
     };
     hookInsertion(Node.prototype, "appendChild", (args) => scanScripts(args[0]));
@@ -3950,6 +4009,7 @@
         }
         return nativeSetAttribute.apply(this, arguments);
       };
+      disguiseNativeFunction(Element.prototype.setAttribute, nativeSetAttribute, true);
     }
 
   }
@@ -4008,6 +4068,7 @@
         }
         return nativeSetAttribute.apply(this, arguments);
       };
+      disguiseNativeFunction(prototype.setAttribute, nativeSetAttribute, true);
     }
   }
 
@@ -4043,6 +4104,7 @@
       if (lower === "content" || lower === "http-equiv") prepareMetaRefreshBlock(this);
       return result;
     };
+    disguiseNativeFunction(HTMLMetaElement.prototype.setAttribute, nativeMetaSetAttribute, true);
   }
   for (const property of ["content", "httpEquiv"]) {
     const descriptor = Object.getOwnPropertyDescriptor(HTMLMetaElement.prototype, property);
@@ -4134,6 +4196,7 @@
         observeResourceInsertions(root);
         return root;
       };
+      disguiseNativeFunction(Element.prototype.attachShadow, nativeAttachShadow, true);
     }
   }
 
@@ -4448,12 +4511,36 @@
     } catch (_) {}
   }
 
+  const pendingMainScriptlets = new Set();
+
   function invokeMainScriptlet(name, args = []) {
+    const key = name + "\n" + JSON.stringify(args);
     const library = globalThis.ultimateBlockerScriptlets;
-    if (!library || typeof library.getScriptletFunction !== "function") return false;
+    if (!library || typeof library.getScriptletFunction !== "function") {
+      // The surrogate library is registered as a separate document_start MAIN
+      // world script. Script execution order between registrations is not a
+      // reliable API contract, so a very early blocked script can need its API
+      // a few milliseconds before the library finishes evaluating. Retry only
+      // that small startup window; without this the neutered script succeeds as
+      // noopjs and there is no later error event to trigger the surrogate.
+      if (!pendingMainScriptlets.has(key)) {
+        pendingMainScriptlets.add(key);
+        let attempts = 0;
+        const retry = () => {
+          attempts += 1;
+          if (!globalThis.ultimateBlockerScriptlets && attempts < 200) {
+            setTimeout(retry, 10);
+            return;
+          }
+          pendingMainScriptlets.delete(key);
+          if (globalThis.ultimateBlockerScriptlets) invokeMainScriptlet(name, args);
+        };
+        setTimeout(retry, 0);
+      }
+      return false;
+    }
     const applied = globalThis.ultimateBlockerScriptletsApplied || new Set();
     globalThis.ultimateBlockerScriptletsApplied = applied;
-    const key = name + "\n" + JSON.stringify(args);
     if (applied.has(key)) return true;
     const invoke = library.getScriptletFunction(name);
     if (typeof invoke !== "function") return false;
@@ -4588,6 +4675,7 @@
     if (lower === "src") scheduleNativeMediaScan(this);
     return result;
   };
+  disguiseNativeFunction(HTMLMediaElement.prototype.setAttribute, nativeMediaSetAttribute, true);
   const nativeSourceSetAttribute = HTMLSourceElement.prototype.setAttribute;
   HTMLSourceElement.prototype.setAttribute = function ultimateBlockerSourceSetAttribute(name, value) {
     const lower = String(name).toLowerCase();
@@ -4603,6 +4691,7 @@
     if (lower === "src") scheduleNativeMediaScan(this);
     return result;
   };
+  disguiseNativeFunction(HTMLSourceElement.prototype.setAttribute, nativeSourceSetAttribute, true);
 
   // Do not observe the whole DOM permanently: large dynamic pages would pay a
   // MutationObserver cost only to discover rare media elements. Media events do
@@ -4925,6 +5014,11 @@
     });
     return undefined;
   };
+  disguiseNativeFunction(XMLHttpRequest.prototype.open, nativeOpen, true);
+  disguiseNativeFunction(XMLHttpRequest.prototype.setRequestHeader, nativeSetRequestHeader, true);
+  disguiseNativeFunction(XMLHttpRequest.prototype.overrideMimeType, nativeOverrideMimeType, true);
+  disguiseNativeFunction(XMLHttpRequest.prototype.abort, nativeAbort, true);
+  disguiseNativeFunction(XMLHttpRequest.prototype.send, nativeSend, true);
 
   // Dedicated and shared worker scripts are network requests outside the normal
   // fetch/XHR pipeline. Safari often compiles simple worker-tracker rules, but
@@ -4957,6 +5051,7 @@
         return Reflect.construct(target, args);
       },
     });
+    disguiseNativeFunction(window[constructorName], NativeWorkerConstructor);
   }
 
   // Service workers are another script loading path outside fetch/XHR. They are
@@ -4981,21 +5076,22 @@
           return Reflect.apply(target, thisArg, args);
         },
       });
+      disguiseNativeFunction(serviceWorkerContainer.register, nativeRegister);
     } catch (_) {}
   }
 
   const NativeWebSocket = window.WebSocket;
   if (typeof NativeWebSocket === "function") {
-    window.WebSocket = new Proxy(NativeWebSocket, {
+    window.WebSocket = disguiseNativeFunction(new Proxy(NativeWebSocket, {
       construct(target, args) {
         if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "GET", "websocket").length || networkBlockRules(args[0], "GET", "websocket").length) throw permissionError();
         return Reflect.construct(target, args);
       },
-    });
+    }), NativeWebSocket);
   }
   const NativeEventSource = window.EventSource;
   if (typeof NativeEventSource === "function") {
-    window.EventSource = new Proxy(NativeEventSource, {
+    window.EventSource = disguiseNativeFunction(new Proxy(NativeEventSource, {
       construct(target, args) {
         if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "GET", "eventsource").length || networkBlockRules(args[0], "GET", "eventsource").length) throw permissionError();
         const rewritten = sanitizedSubresourceUrl(args[0], "eventsource");
@@ -5005,7 +5101,7 @@
         }
         return Reflect.construct(target, args);
       },
-    });
+    }), NativeEventSource);
   }
 
   // JW Player is common on independent video sites. Its advertising schedule is
@@ -6717,6 +6813,7 @@
             return value === 0 && adMeasurementBait(this) ? fallback : value;
           },
         });
+        disguiseReplacedAccessors(HTMLElement.prototype, property, descriptor);
       } catch (_) {}
     }
     const offsetParentDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
@@ -6730,6 +6827,7 @@
             return value === null && adMeasurementBait(this) ? (this.parentElement || document.body) : value;
           },
         });
+        disguiseReplacedAccessors(HTMLElement.prototype, "offsetParent", offsetParentDescriptor);
       } catch (_) {}
     }
     const originalGetComputedStyle = typeof window.getComputedStyle === "function" ? window.getComputedStyle : null;
@@ -6747,7 +6845,7 @@
               if (property === "width" && hidden()) return "300px";
               if (property === "height" && hidden()) return "250px";
               if (property === "getPropertyValue") {
-                return (name) => {
+                const getPropertyValue = (name) => {
                   const key = String(name || "").toLowerCase();
                   if (key === "display" && target.display === "none") return "block";
                   if (key === "visibility" && target.visibility === "hidden") return "visible";
@@ -6756,12 +6854,14 @@
                   if (key === "height" && hidden()) return "250px";
                   return target.getPropertyValue(key);
                 };
+                return disguiseNativeFunction(getPropertyValue, target.getPropertyValue, true);
               }
               const value = Reflect.get(target, property);
               return typeof value === "function" ? value.bind(target) : value;
             },
           });
         };
+        disguiseNativeFunction(window.getComputedStyle, originalGetComputedStyle, true);
       } catch (_) {}
     }
     for (const method of ["getBoundingClientRect", "getClientRects"]) {
@@ -6776,6 +6876,7 @@
           if (!result.length) return [visibleBaitRect({ left: 0, top: 0 })];
           return first && collapsedRect(first) ? [visibleBaitRect(first)] : result;
         };
+        disguiseNativeFunction(Element.prototype[method], original, true);
       } catch (_) {}
     }
   }
@@ -6783,7 +6884,7 @@
 
   const nativeSendBeacon = navigator.sendBeacon;
   if (typeof nativeSendBeacon === "function") {
-    navigator.sendBeacon = new Proxy(nativeSendBeacon, {
+    navigator.sendBeacon = disguiseNativeFunction(new Proxy(nativeSendBeacon, {
       apply(target, thisArg, args) {
         if (permissionNetworkDenied(args[0]) || methodBlockRules(args[0], "POST", "ping").length || networkBlockRules(args[0], "POST", "ping").length) return true;
         const rewritten = sanitizedSubresourceUrl(args[0], "ping");
@@ -6793,6 +6894,6 @@
         }
         return Reflect.apply(target, thisArg, args);
       },
-    });
+    }), nativeSendBeacon);
   }
 })();

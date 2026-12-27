@@ -2641,9 +2641,12 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
                 bare_key = part.split("=", 1)[0].lower().lstrip("~")
                 if bare_key in ("redirect", "rewrite") and "=" in part:
                     resource = normalize_redirect_resource(part.split("=", 1)[1])
-                    if resource in SAFE_REDIRECTS and pattern.strip() not in ("", "*"):
+                    if (resource in SAFE_REDIRECTS or resource in SURROGATE_REDIRECTS) and pattern.strip() not in ("", "*"):
                         positive_simple_redirect_patterns.add(pattern.strip())
                     break
+
+    compact_popup_hosts: set[str] = set()
+    compact_popup_exception_hosts: set[str] = set()
 
     for path in paths:
         if not path.exists():
@@ -2752,14 +2755,17 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             kinds = compile_kinds(positive_types, negative_types)
             if not kinds:
                 continue
-            safe_redirect_export = redirect_resource in SAFE_REDIRECTS
-            simple_redirect_export = not regex_pattern and safe_redirect_export
+            redirect_export = redirect_resource in SAFE_REDIRECTS or redirect_resource in SURROGATE_REDIRECTS
+            safe_redirect_export = redirect_export
+            simple_redirect_export = not regex_pattern and redirect_export
             simple_popup_export = bool({"popup", "popunder"} & positive_types) or (is_exception and not regex_pattern and pattern.strip() in positive_simple_popup_patterns)
             if not regex_pattern:
                 # Safari represents redirect=noop*/empty-pixel resources as a
-                # hard block. Export those rules as well: element and fetch/XHR
-                # hooks can provide the semantically correct empty image, media,
-                # stylesheet, script or text response instead of a network error.
+                # hard block, and scriptlet surrogates need their replacement
+                # metadata even though Safari cannot execute the surrogate.
+                # Export those rules as well: element and fetch/XHR hooks can
+                # provide the correct empty resource or neutered API instead of
+                # a network error.
                 exact_redirect_exception = is_exception and pattern.strip() in positive_simple_redirect_patterns
                 if not simple_redirect_export and not exact_redirect_exception and not simple_popup_export:
                     continue
@@ -2782,6 +2788,28 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
             # compiler drop the rule.
             strict_combo = bool(party and "strict" in party)
             if not is_exception and not safe_redirect_export and not simple_popup_export and safari_regex_supported(target_regex) and not methods and not to_values and not not_to_values and not top_values and not not_top_values and not strict_combo:
+                continue
+            bare_popup_host = bare_host_rule_host(pattern)
+            compact_plain_popup_host = bool(
+                bare_popup_host
+                and not regex_pattern
+                and kinds == ["popup"]
+                and simple_popup_export
+                and not domains and not not_domains
+                and not to_values and not not_to_values
+                and not top_values and not not_top_values
+                and not methods and not denyallow
+                and party is None
+                and not redirect_resource
+                and "match-case" not in first
+                and "important" not in first
+            )
+            if compact_plain_popup_host:
+                # Thousands of simple `||adhost^$popup` rules otherwise repeat
+                # the same large anchored regex shape in every frame. A plain
+                # suffix host set is exactly equivalent for these unscoped,
+                # host-only rules and is much cheaper to parse and evaluate.
+                (compact_popup_exception_hosts if is_exception else compact_popup_hosts).add(normalize_domain(bare_popup_host))
                 continue
             key = (
                 target_regex, "match-case" in first, tuple(domains), tuple(not_domains),
@@ -2847,6 +2875,8 @@ def compile_advanced_network_blocks(cache: Path, list_order: list[str] | None = 
         # the empty fixed shell left behind. Keeping this as plain hostnames
         # avoids shipping thousands of duplicate regex entries into every frame.
         "popupInfrastructureHosts": sorted(positive_simple_popup_hosts & positive_unscoped_typeless_hosts),
+        "popupHosts": sorted(compact_popup_hosts),
+        "popupExceptionHosts": sorted(compact_popup_exception_hosts),
     }
 
 
@@ -3927,7 +3957,7 @@ def main() -> int:
     header_block_count = len(header_blocks["entries"])
     permission_count = len(permission_rules["entries"])
     navigation_block_count = len(navigation_blocks["entries"])
-    network_block_count = len(network_blocks["entries"])
+    network_block_count = len(network_blocks["entries"]) + len(network_blocks.get("popupHosts", []))
     removeparam_dest = ROOT / "Extensions/Advanced/Resources/advanced-removeparam-rules.js"
     removeparam_dest.write_text(
         "globalThis.ultimateBlockerRemoveparamRules = "
