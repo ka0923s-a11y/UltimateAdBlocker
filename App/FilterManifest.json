@@ -1,6 +1,6 @@
 {
   "advanced": {
-    "bytes": 7380519,
+    "bytes": 7380708,
     "cspRules": 119,
     "cssRules": 6168,
     "headerBlockRules": 53,
@@ -12,15 +12,15 @@
     "proceduralRules": 7907,
     "removeparamRules": 274,
     "replaceRules": 75,
-    "rules": 46684,
-    "scriptletRules": 25300,
+    "rules": 46685,
+    "scriptletRules": 25301,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17528116,
-      "rules": 112800,
+      "bytes": 17541452,
+      "rules": 112918,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -47,8 +47,8 @@
       ]
     },
     "Annoyances": {
-      "bytes": 14955569,
-      "rules": 62791,
+      "bytes": 14956162,
+      "rules": 62795,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -90,8 +90,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 15519324,
-      "rules": 140849,
+      "bytes": 15567413,
+      "rules": 141305,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -116,8 +116,8 @@
       ]
     },
     "Security": {
-      "bytes": 8609502,
-      "rules": 66368,
+      "bytes": 8600820,
+      "rules": 66280,
       "sources": [
         "phishing-filter.txt",
         "adguard-base.txt",
@@ -125,7 +125,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-27T23:27:19+00:00",
+  "generatedAt": "2026-12-28T01:13:50+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "5f10b521bf4212c2941ecffd4cb6ec19ad26327c364b675735e06694efbfbfb6"
+  "rulesVersion": "c3efac5f77e37233c87a2b56a1db87c0ac1a79dcd80c4fe1c4369d8dde981b8e"
 }
