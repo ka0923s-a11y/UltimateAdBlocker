@@ -1230,6 +1230,22 @@ def apply_privacy_exclusions(text: str) -> str:
     )
 
 
+def collect_badfilter_targets(texts: list[str]) -> set[str]:
+    """All rule lines disabled by any $badfilter directive in these texts."""
+    targets: set[str] = set()
+    for text in texts:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("!"):
+                continue
+            target = badfilter_target(line)
+            if target:
+                targets.add(target)
+    return targets
+
+
+_GLOBAL_BADFILTER_TARGETS: set[str] | None = None
+
 def compile_blocker(sources: list[dict], cache: Path, navigation_safety: bool = True,
                     affinity_targets: set[str] | None = None) -> tuple[list, Counter]:
     rules = Rules()
@@ -1243,6 +1259,12 @@ def compile_blocker(sources: list[dict], cache: Path, navigation_safety: bool = 
         text = apply_privacy_exclusions(text)
         text = select_environment_lines(text)
         text = select_affinity_lines(text, targets, include_unaffiliated=not src.get("onlyAffinity", False))
+        if _GLOBAL_BADFILTER_TARGETS:
+            # A $badfilter directive is global across every list in uBO/AdGuard
+            # semantics, not scoped to the blockers that happen to load the
+            # directive's own file.
+            stripped = [raw for raw in text.splitlines() if raw.strip() not in _GLOBAL_BADFILTER_TARGETS]
+            text = "\n".join(stripped)
         loaded.append((src, text))
     for (src, text), filtered in zip(loaded, apply_badfilters([text for _, text in loaded])):
         parse_list(filtered, rules, src.get("network", True), src.get("cosmetic", True),
@@ -3839,6 +3861,24 @@ def main() -> int:
         "maxRulesPerBlocker": limit,
         "blockers": {},
     }
+    # uBO/AdGuard $badfilter semantics are global: a directive in any list
+    # disables matching rules in every list, whichever blocker compiles them.
+    global _GLOBAL_BADFILTER_TARGETS
+    scan_texts = []
+    seen_files = set()
+    for blocker in config["blockers"].values():
+        for source in blocker["sources"]:
+            fname = source.get("file")
+            if not fname or fname in seen_files:
+                continue
+            seen_files.add(fname)
+            path = cache / fname
+            if not path.exists():
+                path = ROOT / "filters" / fname
+            if path.exists():
+                scan_texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    _GLOBAL_BADFILTER_TARGETS = collect_badfilter_targets(scan_texts)
+
     compiled = {}
     for name, blocker in config["blockers"].items():
         out, skipped = compile_blocker(

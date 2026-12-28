@@ -1,26 +1,26 @@
 {
   "advanced": {
-    "bytes": 7380708,
+    "bytes": 7394818,
     "cspRules": 119,
     "cssRules": 6168,
     "headerBlockRules": 53,
     "inlineRules": 411,
     "methodBlockRules": 32,
     "navigationBlockRules": 242,
-    "networkBlockRules": 5837,
+    "networkBlockRules": 5842,
     "permissionRules": 9,
     "proceduralRules": 7907,
     "removeparamRules": 274,
     "replaceRules": 75,
-    "rules": 46685,
+    "rules": 46690,
     "scriptletRules": 25301,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17541452,
-      "rules": 112918,
+      "bytes": 17543001,
+      "rules": 112933,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -47,8 +47,8 @@
       ]
     },
     "Annoyances": {
-      "bytes": 14956162,
-      "rules": 62795,
+      "bytes": 14955657,
+      "rules": 62791,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -90,8 +90,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 15567413,
-      "rules": 141305,
+      "bytes": 4281344,
+      "rules": 36824,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -102,13 +102,14 @@
       ]
     },
     "PrivacyPlus": {
-      "bytes": 15385216,
-      "rules": 145087,
+      "bytes": 16301402,
+      "rules": 150000,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
         "oisd-small.txt",
-        "hagezi-light.txt",
+        "hagezi-pro.txt",
+        "adguard-dns.txt",
         "adguard-tracking.txt",
         "adguard-base.txt",
         "adguard-japanese.txt",
@@ -125,7 +126,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-28T01:13:50+00:00",
+  "generatedAt": "2026-12-28T01:49:13+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "c3efac5f77e37233c87a2b56a1db87c0ac1a79dcd80c4fe1c4369d8dde981b8e"
+  "rulesVersion": "d17277fe4c9557c02e8cf92d638757f5a7057baf7681ec720608be88457dd0aa"
 }

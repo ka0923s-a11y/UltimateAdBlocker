@@ -1,8 +1,8 @@
 [Adblock Plus 2.0]
-! Checksum: +i1mDR38Rcvq7Ei0tH0cNA
-! Version: 202612280103
+! Checksum: jYR1pb4MKaHTLniKKAi0CQ
+! Version: 202612280142
 ! Title: EasyList
-! Last modified: 28 Dec 2026 01:03 UTC
+! Last modified: 28 Dec 2026 01:42 UTC
 ! Expires: 1 hours (update frequency)
 ! Homepage: https://easylist.to/
 ! Licence: https://easylist.to/pages/licence.html
@@ -23600,6 +23600,7 @@ browsershots.org#@#.advert_area
 ||clompsoleyne.com^
 ||clonte.xyz^
 ||clootupkeepattests.cyou^
+||cloquesstoothhowking.cyou^
 ||closablemardistiffness.com^
 ||close-report.pro^
 ||close-touch.com^
@@ -27474,6 +27475,7 @@ browsershots.org#@#.advert_area
 ||dwkfdahogaipo.website^
 ||dwkgpxohcasvp.site^
 ||dwlladiupirrc.site^
+||dwmmkwxgjrnlm.site^
 ||dwmmvolwvpazzn.com^
 ||dwnxvqyxjdhqu.site^
 ||dwpcfzrjds.com^
@@ -31796,6 +31798,7 @@ browsershots.org#@#.advert_area
 ||ghftkyxblrqdf.website^
 ||ghfwuozr.com^
 ||ghgsdzfzzunmb.online^
+||ghhcnateultjo.space^
 ||ghhddgifxgpiy.space^
 ||ghhumhahablee.website^
 ||ghipfsfzogdjv.online^
@@ -38896,6 +38899,7 @@ browsershots.org#@#.advert_area
 ||kxtszslwanvgl.site^
 ||kxtzixtkfdihg.space^
 ||kxuingylmnoxo.space^
+||kxuokhdtzxmrg.online^
 ||kxxyhjamtwozu.space^
 ||kxysrmpkrvekx.site^
 ||kyahshrubjellica.qpon^
@@ -39786,6 +39790,7 @@ browsershots.org#@#.advert_area
 ||linenetibicen.cyou^
 ||linenvirginityclient.com^
 ||linermidgard.cfd^
+||lineupjawrope.click^
 ||lineyalary.cyou^
 ||linffaqpipfuq.site^
 ||lingywonners.cyou^
@@ -40499,6 +40504,7 @@ browsershots.org#@#.advert_area
 ||lunlllxfmkvxr.site^
 ||lunlyqvavjkfc.website^
 ||lunulehorstes.rest^
+||lunuletintaria.click^
 ||lunygdgezgtnh.site^
 ||lunygidgea.qpon^
 ||lunyietruancyroxane.qpon^
@@ -41832,6 +41838,7 @@ browsershots.org#@#.advert_area
 ||mkqecvitrohbh.online^
 ||mkrf7h4454loik.cfd^
 ||mkrplsblistuf.website^
+||mkrrsmpmbctag.site^
 ||mkrwxkyyfbeic.site^
 ||mkrygmdgxfkzy.online^
 ||mks98.com^
@@ -50414,6 +50421,7 @@ browsershots.org#@#.advert_area
 ||replaytitterquet.cfd^
 ||replotthereas.cfd^
 ||replumewiller.cfd^
+||replumyapped.click^
 ||replyhawinvest.com^
 ||reporo.net^
 ||report1.biz^
@@ -50790,6 +50798,7 @@ browsershots.org#@#.advert_area
 ||rigelcabda.com^
 ||riggaluntruth.click^
 ||riggersunfluid.cyou^
+||riggertorus.cfd^
 ||riggurgle.com^
 ||rightedslats.cfd^
 ||rightfullydalton.com^
@@ -52115,6 +52124,7 @@ browsershots.org#@#.advert_area
 ||scgfkxgnyjvbu.site^
 ||scgnuwmfw.com^
 ||scgswlworurqu.space^
+||scgudjtvaztuu.site^
 ||schavstandan.click^
 ||schedulerationally.com^
 ||schemecontinuingwinning.com^
@@ -58248,6 +58258,7 @@ browsershots.org#@#.advert_area
 ||urldelivery.com^
 ||urlhausa.com^
 ||urljofjevbddc.website^
+||urnlikeblini.click^
 ||urnstallols.com^
 ||urnvloeigdtzk.site^
 ||uroodallargen.cyou^
@@ -63111,6 +63122,7 @@ browsershots.org#@#.advert_area
 ||yjqogzitpdkfb.online^
 ||yjrhhbqxj65yy1r.rest^
 ||yjrolqpqgpunr.space^
+||yjrsrttvj.com^
 ||yjsnhansijjpy.online^
 ||yjtojoboqokts.site^
 ||yjuxuvcryc.com^
@@ -63798,6 +63810,7 @@ browsershots.org#@#.advert_area
 ||zawveckoocywd.online^
 ||zaxortpispal.in^
 ||zaxxigefrdixn.online^
+||zaybufvt.click^
 ||zayindebt.rest^
 ||zayvguxyujvni.website^
 ||zayvqbcqlwmpe.site^
@@ -66603,6 +66616,7 @@ browsershots.org#@#.advert_area
 ||airygarden.com^
 ||airymanta.com^
 ||airyorchid.com^
+||airypotato.me^
 ||airypotato.org^
 ||airyturtle.me^
 ||alderdesk.site^
@@ -67288,6 +67302,7 @@ browsershots.org#@#.advert_area
 ||sapphirelilac.com^
 ||sarongand.com^
 ||scientificfor.com^
+||sealbloom.com^
 ||sealotus.info^
 ||secretnot.com^
 ||seminarhost.com^

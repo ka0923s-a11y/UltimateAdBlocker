@@ -11,8 +11,8 @@ settings:
   base:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.59"
-    CURRENT_PROJECT_VERSION: 59
+    MARKETING_VERSION: "1.60"
+    CURRENT_PROJECT_VERSION: 60
     SWIFT_VERSION: "5.0"
     # Safari content blockers can time out during reload when Xcode's debug dylib is enabled.
     ENABLE_DEBUG_DYLIB: NO
