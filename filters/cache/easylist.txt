@@ -1,8 +1,8 @@
 [Adblock Plus 2.0]
-! Checksum: SyaTX6rqNKAc59JC4vKx3Q
-! Version: 202612280402
+! Checksum: lrIt/FRxqf+U39BQfly/1A
+! Version: 202612280411
 ! Title: EasyList
-! Last modified: 28 Dec 2026 04:02 UTC
+! Last modified: 28 Dec 2026 04:11 UTC
 ! Expires: 1 hours (update frequency)
 ! Homepage: https://easylist.to/
 ! Licence: https://easylist.to/pages/licence.html
@@ -67454,6 +67454,7 @@ browsershots.org#@#.advert_area
 ||tornadorainbow.me^
 ||toucanmaple.biz^
 ||toucanmaple.pro^
+||toucanstar.org^
 ||touchywires.com^
 ||towardmould.com^
 ||tracksunrise.com^

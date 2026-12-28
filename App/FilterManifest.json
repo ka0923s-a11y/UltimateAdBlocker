@@ -19,8 +19,8 @@
   },
   "blockers": {
     "Ads": {
-      "bytes": 17131614,
-      "rules": 111028,
+      "bytes": 17131712,
+      "rules": 111029,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -90,8 +90,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 8898732,
-      "rules": 74833,
+      "bytes": 16729379,
+      "rules": 150000,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -102,7 +102,7 @@
       ]
     },
     "PrivacyPlus": {
-      "bytes": 16146065,
+      "bytes": 16146045,
       "rules": 150000,
       "sources": [
         "easyprivacy.txt",
@@ -126,7 +126,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-28T04:13:25+00:00",
+  "generatedAt": "2026-12-28T04:21:52+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "d192779d4ccc4d5db8018e9edeedbb9430e1d4cddac7c6526545ba87de005fda"
+  "rulesVersion": "2f181dcbdf309283c7dd2759c3c954fd21830f8a61962257ac4dfa043d35877d"
 }

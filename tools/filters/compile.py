@@ -4071,33 +4071,94 @@ def main() -> int:
     # For example the single upstream privacy slot is split into Privacy and
     # PrivacyPlus; exact blocks already present in PrivacyPlus are removed from
     # Privacy so unique URL-level rules fit the fixed 150k budget.
-    deduped = Counter()
-    for name, blocker in config["blockers"].items():
-        out, _ = compiled[name]
-        for other_name in blocker.get("dropDuplicatesIn", []):
-            if other_name not in compiled:
-                print(f"{name}: unknown dropDuplicatesIn target {other_name}")
-                failed = True
-                continue
-            other_out, _ = compiled[other_name]
-            duplicates = {
-                json.dumps(rule, sort_keys=True, separators=(",", ":"))
-                for rule in other_out if rule["action"]["type"] == "block"
-            }
-            before = len(out)
-            out = [
-                rule for rule in out
-                if rule["action"]["type"] != "block"
-                or json.dumps(rule, sort_keys=True, separators=(",", ":")) not in duplicates
-            ]
-            compiled[name] = (out, compiled[name][1])
-            deduped[name] += before - len(out)
+    # Cross-blocker dedupe must compare against each target's POST-trim
+    # composition: a rule dropped here as a duplicate but later trimmed away in
+    # the target would vanish from the product entirely. Trim first, dedupe
+    # against what survives, then backfill the freed cap slots from the
+    # blocker's own trimmed tail in original order (blocks form one contiguous
+    # prefix before the exception tail, so re-appending trimmed blocks before
+    # that tail preserves Safari's ignore-previous-rules ordering exactly).
+    def rule_key(rule):
+        return json.dumps(rule, sort_keys=True, separators=(",", ":"))
 
     trimmed = Counter()
+    trim_tails = {}
     for name in config["blockers"]:
         out, skipped = compiled[name]
-        out, trimmed[name] = enforce_rule_budget(out, limit)
-        compiled[name] = (out, skipped)
+        kept, removed = enforce_rule_budget(out, limit)
+        trimmed[name] = removed
+        if removed:
+            prefix_end = 0
+            full_len = len(out)
+            while prefix_end < full_len and out[prefix_end]["action"]["type"] == "block":
+                prefix_end += 1
+            kept_blocks = sum(1 for rule in kept if rule["action"]["type"] == "block")
+            trim_tails[name] = out[kept_blocks:kept_blocks + removed]
+        else:
+            trim_tails[name] = []
+        compiled[name] = (kept, skipped)
+
+    deduped = Counter()
+    backfilled = Counter()
+    # Targets must be final before dependents dedupe against them: process in
+    # topological order of the drop graph (which must stay acyclic).
+    def drop_depth(name, seen=()):
+        if name in seen:
+            raise SystemExit(f"cyclic dropDuplicatesIn involving {name}")
+        targets = config["blockers"][name].get("dropDuplicatesIn", [])
+        if not targets:
+            return 0
+        return 1 + max(drop_depth(t, seen + (name,)) for t in targets if t in config["blockers"])
+
+    order = sorted(config["blockers"], key=drop_depth)
+    for name in order:
+        if True:
+            blocker = config["blockers"][name]
+            targets = blocker.get("dropDuplicatesIn", [])
+            if not targets:
+                continue
+            out, _ = compiled[name]
+            duplicates = set()
+            unknown = False
+            for other_name in targets:
+                if other_name not in compiled:
+                    print(f"{name}: unknown dropDuplicatesIn target {other_name}")
+                    failed = True
+                    unknown = True
+                    continue
+                other_out, _ = compiled[other_name]
+                duplicates |= {
+                    rule_key(rule) for rule in other_out if rule["action"]["type"] == "block"
+                }
+            if unknown:
+                continue
+            before = len(out)
+            survivors = [
+                rule for rule in out
+                if rule["action"]["type"] != "block" or rule_key(rule) not in duplicates
+            ]
+            deduped[name] += before - len(survivors)
+            # Backfill freed slots from this blocker's own trimmed tail, in
+            # original order, skipping anything still duplicated in the targets.
+            freed = limit - len(survivors)
+            if freed > 0 and trim_tails.get(name):
+                existing = {rule_key(rule) for rule in survivors}
+                fill = []
+                for rule in trim_tails[name]:
+                    if len(fill) >= freed:
+                        break
+                    key = rule_key(rule)
+                    if key in duplicates or key in existing:
+                        continue
+                    existing.add(key)
+                    fill.append(rule)
+                if fill:
+                    insert_at = 0
+                    while insert_at < len(survivors) and survivors[insert_at]["action"]["type"] == "block":
+                        insert_at += 1
+                    survivors = survivors[:insert_at] + fill + survivors[insert_at:]
+                    backfilled[name] += len(fill)
+            compiled[name] = (survivors, compiled[name][1])
 
     for name, blocker in config["blockers"].items():
         out, skipped = compiled[name]
@@ -4114,6 +4175,8 @@ def main() -> int:
         notes = []
         if deduped[name]:
             notes.append(f"cross-blocker duplicates removed {deduped[name]}")
+        if backfilled[name]:
+            notes.append(f"cap-backfilled {backfilled[name]}")
         if trimmed[name]:
             notes.append(f"budget-trimmed {trimmed[name]}")
         extra = "  | " + "; ".join(notes) if notes else ""
