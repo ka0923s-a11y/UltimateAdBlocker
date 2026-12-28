@@ -4100,6 +4100,7 @@ def main() -> int:
 
     deduped = Counter()
     backfilled = Counter()
+    spill_used = {}
     # Targets must be final before dependents dedupe against them: process in
     # topological order of the drop graph (which must stay acyclic).
     def drop_depth(name, seen=()):
@@ -4158,7 +4159,76 @@ def main() -> int:
                         insert_at += 1
                     survivors = survivors[:insert_at] + fill + survivors[insert_at:]
                     backfilled[name] += len(fill)
+                    spill_used.setdefault(name, set()).update(rule_key(rule) for rule in fill)
             compiled[name] = (survivors, compiled[name][1])
+
+    # Spill pass: cap-starved blockers still trim away ordered tails that the
+    # spare headroom in other blockers can carry. Exceptions are global in
+    # uBO/AdGuard semantics, so copying the source blockers' exception tails
+    # into each spill target preserves the block/exception pairing exactly:
+    # spilled blocks are inserted before the target's first non-block rule and
+    # the copied ignore-previous-rules exceptions follow them, keeping every
+    # exception behind the blocks it must disable.
+    spilled = Counter()
+    leftover_queue = []
+    for name in order:
+        tail = trim_tails.get(name) or []
+        if not tail:
+            continue
+        used = spill_used.get(name, set())
+        leftover_queue.extend(rule for rule in tail if rule_key(rule) not in used)
+    if leftover_queue:
+        source_exceptions = []
+        seen_exception_keys = set()
+        for name in order:
+            if not (trim_tails.get(name) or []):
+                continue
+            out, _ = compiled[name]
+            for rule in out:
+                if rule["action"]["type"] == "ignore-previous-rules":
+                    key = rule_key(rule)
+                    if key not in seen_exception_keys:
+                        seen_exception_keys.add(key)
+                        source_exceptions.append(rule)
+        global_keys = set()
+        for name in config["blockers"]:
+            out, _ = compiled[name]
+            global_keys.update(rule_key(rule) for rule in out)
+        queue_pos = 0
+        for target_name in order:
+            if queue_pos >= len(leftover_queue):
+                break
+            out, skipped = compiled[target_name]
+            space = limit - len(out)
+            if space <= 0:
+                continue
+            target_exception_keys = {
+                rule_key(rule) for rule in out if rule["action"]["type"] == "ignore-previous-rules"
+            }
+            copies = [
+                rule for rule in source_exceptions
+                if rule_key(rule) not in target_exception_keys
+            ]
+            budget = space - len(copies)
+            if budget <= 0:
+                continue
+            insert_at = 0
+            while insert_at < len(out) and out[insert_at]["action"]["type"] == "block":
+                insert_at += 1
+            fill = []
+            while queue_pos < len(leftover_queue) and len(fill) < budget:
+                rule = leftover_queue[queue_pos]
+                queue_pos += 1
+                key = rule_key(rule)
+                if key in global_keys:
+                    continue
+                global_keys.add(key)
+                fill.append(rule)
+            if not fill:
+                continue
+            out = out[:insert_at] + fill + copies + out[insert_at:]
+            compiled[target_name] = (out, skipped)
+            spilled[target_name] += len(fill)
 
     for name, blocker in config["blockers"].items():
         out, skipped = compiled[name]
@@ -4177,6 +4247,8 @@ def main() -> int:
             notes.append(f"cross-blocker duplicates removed {deduped[name]}")
         if backfilled[name]:
             notes.append(f"cap-backfilled {backfilled[name]}")
+        if spilled[name]:
+            notes.append(f"spilled-in {spilled[name]}")
         if trimmed[name]:
             notes.append(f"budget-trimmed {trimmed[name]}")
         extra = "  | " + "; ".join(notes) if notes else ""
