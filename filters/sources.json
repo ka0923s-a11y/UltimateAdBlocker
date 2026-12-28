@@ -311,7 +311,11 @@
      "onlyAffinity": true
     }
    ],
-   "navigationSafety": false
+   "navigationSafety": false,
+   "dropDuplicatesIn": [
+    "Ads",
+    "Security"
+   ]
   },
   "Cosmetic": {
    "output": "Extensions/Blockers/Cosmetic/blockerList.json",

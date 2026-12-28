@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -4011,6 +4012,12 @@ AFFINITY_BY_BLOCKER = {
 }
 
 
+def _compile_blocker_job(job):
+    name, sources, navigation_safety, affinity = job
+    out, skipped = compile_blocker(sources, Path(ROOT / "filters" / "cache"), navigation_safety, affinity)
+    return name, out, skipped
+
+
 def main() -> int:
     dump = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "--dump-selectors" else None
     config = json.loads((ROOT / "filters/sources.json").read_text())
@@ -4040,13 +4047,25 @@ def main() -> int:
                 scan_texts.append(path.read_text(encoding="utf-8", errors="replace"))
     _GLOBAL_BADFILTER_TARGETS = collect_badfilter_targets(scan_texts)
 
-    compiled = {}
-    for name, blocker in config["blockers"].items():
-        out, skipped = compile_blocker(
-            blocker["sources"], cache, blocker.get("navigationSafety", True),
+    compile_jobs = [
+        (
+            name,
+            blocker["sources"],
+            blocker.get("navigationSafety", True),
             AFFINITY_BY_BLOCKER.get(name, {"general"}),
         )
-        compiled[name] = (out, skipped)
+        for name, blocker in config["blockers"].items()
+    ]
+    if len(compile_jobs) > 1:
+        # Blocker compilations are independent pure transformations over the
+        # cache, so run them across cores; this cuts wall time to the slowest
+        # blocker instead of the sum of all six.
+        import multiprocessing
+        with multiprocessing.Pool(min(len(compile_jobs), os.cpu_count() or 4)) as pool:
+            results = pool.map(_compile_blocker_job, compile_jobs)
+    else:
+        results = [_compile_blocker_job(job) for job in compile_jobs]
+    compiled = {name: (out, skipped) for name, out, skipped in results}
 
     # Some slots are deliberately complementary rather than independent copies.
     # For example the single upstream privacy slot is split into Privacy and
