@@ -1,10 +1,10 @@
-! Checksum: aIYRrVJkMbRZ5Zi9c+qSrQ
-! Diff-Path: ../patches/7/7-s-1798384174-3600.patch
+! Checksum: d4jy0OEZ2NHH/DxDBVtKxQ
+! Diff-Path: ../patches/7/7-s-1798384153-3600.patch
 ! Title: AdGuard Japanese filter
 ! Description: Filter that enables ad blocking on websites in Japanese language.
 ! Version: 2.0.79.69
 ! TimeUpdated: 2026-12-27T15:08:47+00:00
-! Expires: 5 days (update frequency)
+! Expires: 10 days (update frequency)
 ! Homepage: https://github.com/AdguardTeam/AdGuardFilters
 ! License: https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE
 !
@@ -458,54 +458,39 @@
 !
 !
 ! AdMax 広告ブロック検知スクリプト v1.0.0
+||adm.shinobi.jp/abd.js$script,xmlhttprequest,redirect=noopjs
 ! https://github.com/AdguardTeam/AdguardFilters/issues/247367
 hitorikoubou.com,erotaredogaonly.xyz,hirotron.com,jyankuotakarakanteidan.blogspot.com,lyrics-jpop.net,marvelousact.hatenablog.jp,masa-web.jp,monte-carlo-lab.pages.dev,presscarry.com,travel-bookmark.net,momoiroadult.com#%#//scriptlet('set-constant', '__ninjaAdMaxAbdLoaded', 'true')
-@@||adm.shinobi.jp/abd.js$domain=momoiroadult.com|travel-bookmark.net|presscarry.com|monte-carlo-lab.pages.dev|masa-web.jp|marvelousact.hatenablog.jp|lyrics-jpop.net|jyankuotakarakanteidan.blogspot.com|hirotron.com|erotaredogaonly.xyz|hitorikoubou.com
 !
 ! https://github.com/AdguardTeam/AdguardFilters/issues/250515
 !+ NOT_PLATFORM(ext_chromium_mv3, ext_ff)
 plicy.net#%#(function(){var a=Node.prototype.appendChild;Node.prototype.appendChild=function(b){try{if(b&&b.nodeType===1&&b.getAttribute('aria-hidden')==='true'&&b.style&&b.style.position==='absolute'&&b.style.left==='-9999px')return b}catch(e){}return a.apply(this,arguments)};var c=Document.prototype.querySelectorAll;Document.prototype.querySelectorAll=function(d){try{if(typeof d==='string'&&d.indexOf('adsbygoogle')>-1&&d.indexOf('data-ad-status')>-1)return this.createDocumentFragment().querySelectorAll('*')}catch(e){}return c.apply(this,arguments)}})();
-@@||plicy.net^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/250158
 knshow.com#%#//scriptlet('set-local-storage-item', 'abw', '0')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=knshow.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/249854
 ||tabooyna.com/assets/js/tabu-client-guard.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/249882
 boxcard.jp#%#//scriptlet('prevent-setTimeout', 'bx-probe')
-@@||boxcard.jp^$generichide
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=boxcard.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/247280
 fujiyama.tv##.adblock-overlay
 fujiyama.tv#@#.ad-slot
 ! www.slorepo.com anti-adb
 slorepo.com#%#//scriptlet('prevent-setTimeout', 'bait')
 slorepo.com#%#//scriptlet('prevent-fetch', 'doubleclick.net')
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=slorepo.com
-@@||googleads.g.doubleclick.net/pagead/id$xmlhttprequest,domain=slorepo.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/242937
 onepiecelabs.tonuriaz.info#%#//scriptlet('prevent-setTimeout', '/resolve|native/', '300')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=onepiecelabs.tonuriaz.info
 ! fuucdayo.com anti-adb
 fuucdayo.com#%#//scriptlet('prevent-fetch', 'adsbygoogle')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=fuucdayo.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241657
 fjkcircle2.cfbx.jp#%#//scriptlet('prevent-fetch', '/adm\.shinobi\.jp|i-mobile\.co\.jp/')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||i-mobile.co.jp^$xmlhttprequest,domain=fjkcircle2.cfbx.jp
 @@||adm.shinobi.jp^$xmlhttprequest,domain=fjkcircle2.cfbx.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241289
 ||ka-chanblog.com/wp-content/themes/kachan-tarkov-theme/assets/js/adblock-wall.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/239659
 pointmall.aeon.co.jp#%#//scriptlet('prevent-fetch', '/geniee\.jp|securepubads\.g\.doubleclick\.net/')
 pointmall.aeon.co.jp#$#.adsbox.ad-unit.adsbygoogle { display: block !important; }
-@@||pointmall.aeon.co.jp^$generichide
-@@||geniee.jp^$domain=pointmall.aeon.co.jp
-@@||securepubads.g.doubleclick.net/tag/js/gpt.js$domain=pointmall.aeon.co.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/235510
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=e-words.jp
 e-words.jp###abmessage
 ! https://github.com/AdguardTeam/AdguardFilters/issues/241220
 ! https://github.com/AdguardTeam/AdguardFilters/issues/237504
@@ -514,12 +499,6 @@ e-words.jp###abmessage
 ! setupAdblockGuard
 tonuriaz.info,wakuraw.com,klmanga.cloud,trogiupnhanh.com,mangaruu.com,rawfree.top,soraraw.*#%#//scriptlet('abort-on-stack-trace', 'Promise.all', 'detectAdBlock')
 tonuriaz.info,wakuraw.com,klmanga.cloud,trogiupnhanh.com,mangaruu.com,rawfree.top,soraraw.*#%#//scriptlet('set-constant', 'navigator.brave', 'undefined')
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
-@@||pagead2.googlesyndication.com/pagead/osd.js$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
-@@||securepubads.g.doubleclick.net/tag/js/gpt.js$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
-@@||connect.facebook.net/en_US/fbevents.js$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
-@@||googleadservices.com/pagead/conversion.js$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
-@@||tpc.googlesyndication.com/sodar/sodar2.js$xmlhttprequest,domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud|tonuriaz.info
 ! https://github.com/AdguardTeam/AdguardFilters/issues/233289
 @@||genshin-soku.com/wp-content/plugins/amazon-egift-donation/assets/front.js
 @@||genshin-soku.com/wp-content/plugins/yamiisoku-bbs-comments/assets/comments.js
@@ -583,44 +562,31 @@ genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45b
 genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45bb2j.com,yamiisoku.com#@#.ad-wrapper
 genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45bb2j.com,yamiisoku.com#@#.adsense_top
 genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45bb2j.com,yamiisoku.com#@#.google-ad
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?_yaab=$domain=genshin-soku.com|monhan-soku.com|xn--gckdevd5myivf.site|xn--o9j0bk1l6d1bnv1as45bb2j.com|yamiisoku.com
 ! classic anti-adb?
 plus.fm-p.jp#@#.ad_overlay
 ! https://github.com/AdguardTeam/AdguardFilters/issues/232133
 spotvnow.jp#%#//scriptlet('prevent-fetch', 'adsbygoogle')
 @@||imasdk.googleapis.com/js/sdkloader/ima3.js$domain=spotvnow.jp
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=spotvnow.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/231290
 pc.moppy.jp#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=pc.moppy.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/231187
 ||si-coding.net/block_ctn.php
 si-coding.net#%#//scriptlet('prevent-setTimeout', 'aswift_')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/230798
 catr.jp#%#//scriptlet('prevent-element-src-loading', 'script', 'adsbygoogle')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=catr.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/227185
 @@$generichide,domain=39news.net|3punchiebukuro.info|catheart.pet|davincinews.info|dogheart.pet|entame-news.info|entame-trendnews.info|ichi-oshi.info|lettuceclub.site|mainichigahakken.info|mamanote.info|point-thetv.jp|point-dengekihobby.jp|presslink.jp|tamahiyo.site|trend-news.fun|walkerplus.info
 ! https://github.com/AdguardTeam/AdguardFilters/issues/226582
 yomury.blog.jp,girlsvip-matome.com#%#//scriptlet('prevent-setTimeout', 'adsbygoogle')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,domain=girlsvip-matome.com|yomury.blog.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/226611
 ! https://github.com/AdguardTeam/AdguardFilters/issues/226433
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||googleads.g.doubleclick.net/pagead/id$xmlhttprequest,domain=ib-game.jp
+||googleads.g.doubleclick.net/pagead/id$xmlhttprequest,redirect=nooptext,domain=ib-game.jp
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=ib-game.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/223977
 @@||j.microad.net/js/compass.js$domain=pointmall.rakuten.co.jp
 ! https://tver.jp/olympic/milanocortina2026/
 tver.jp#%#//scriptlet('prevent-fetch', 'd.socdm.com')
 tver.jp#%#//scriptlet('prevent-setTimeout', 'null===document.getElementById', '1000')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||d.socdm.com/adsv/v1?posall=$xmlhttprequest,domain=tver.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/217118
 r326.com#%#//scriptlet('prevent-setTimeout', 'intersa.aspx')
 r326.com#$##div_adtest { height: 30px !important; }
@@ -628,20 +594,15 @@ r326.com#$##div_adtest { height: 30px !important; }
 ||gamekyukei.com/wp-content/themes/cocoon-child-master/assets/js/gkkdab.min.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/217614
 shihiro.com#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=shihiro.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/217454
 ||js.zeala.link/adblock.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/217347
 niji-gazo.com#@#.banner-ad
 ! https://github.com/AdguardTeam/AdguardFilters/issues/213877
 himachat.jp#%#//scriptlet('prevent-fetch', '/adm\.shinobi\.jp\/st\/t\.js/ method:HEAD mode:no-cors')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||adm.shinobi.jp/st/t.js$xmlhttprequest,domain=himachat.jp
+||adm.shinobi.jp/st/t.js$xmlhttprequest,redirect=nooptext,domain=himachat.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/210437
 pretravel.kawasaki-create.com#%#//scriptlet('remove-node-text', 'script', 'detectAdBlocker')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pretravel.kawasaki-create.com^$generichide
 ! anti-adb
 @@||koken.nicovideo.jp^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/206406
@@ -651,8 +612,6 @@ pretravel.kawasaki-create.com#%#//scriptlet('remove-node-text', 'script', 'detec
 rkd3.dev#@#.adunit
 rkd3.dev#%#//scriptlet('set-constant', 'navigator.brave', 'undefined')
 rkd3.dev#%#//scriptlet('prevent-fetch', 'adsbygoogle.js')
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=rkd3.dev
 ! GFC
 ||response.jp/feature/adb/
 ! https://github.com/AdguardTeam/AdguardFilters/issues/205611
@@ -671,17 +630,12 @@ kujimap.com#@#ins.adsbygoogle[data-ad-slot]
 ! fake message
 aimomo.net#%#//scriptlet('set-constant', 'google_tag_manager', 'emptyObj')
 aimomo.net#%#//scriptlet('set-constant', 'adsbygoogle.pageState', '1')
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=aimomo.net
-@@||googletagmanager.com/gtm.js$domain=aimomo.net
 ! anti-adb
 pokegonews.net#%#//scriptlet('prevent-eval-if', '広告')
 pokegonews.net##body > [id][style^="display: block; width: 99"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/201598
 video.tv-tokyo.co.jp#$##detect.ad-container { display: block !important; }
 video.tv-tokyo.co.jp#%#//scriptlet('prevent-fetch', '/pagead2\.googlesyndication\.com|metrics\.streaks\.jp|ads-twitter\.com/')
-video.tv-tokyo.co.jp##.ad-block-overlay-denied
-@@||ads-twitter.com^$xmlhttprequest,domain=video.tv-tokyo.co.jp
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=video.tv-tokyo.co.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/199758
 chobirich.com#$#.Enquete { display: block !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/176057
@@ -713,8 +667,6 @@ lv73.net##div[id^="ad-blocker-"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/193283
 rxlife.net#%#//scriptlet('remove-node-text', 'script', 'detectAdBlock')
 rxlife.net#%#//scriptlet('prevent-fetch', 'adsbygoogle')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=rxlife.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/191181
 bm.best-hit.tv#%#//scriptlet('prevent-addEventListener', 'load', 'delayCheckAB')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/203239
@@ -730,34 +682,31 @@ yourfones.net#%#//scriptlet('spoof-css', 'ins.adsbygoogle', 'display', 'block')
 mytry.jp#@#.ad_box:not(.text-ad)
 mytry.jp#$#body > #container { display: block !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/190943
-@@||imp-adedge.i-mobile.co.jp/script/v1/spot.js$domain=wiki.yjsnpi.nu
-@@||ssp-bidapi.i-mobile.co.jp/api/v1/spot.ashx$domain=wiki.yjsnpi.nu
-@@||spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx$domain=wiki.yjsnpi.nu
-wiki.yjsnpi.nu#@##mw-content-text > div.ad.top[style*="min-height:"]
-wiki.yjsnpi.nu#@##mw-content-text > div[style*="min-height:"]:has(> div[id^="im-"] > script)
-wiki.yjsnpi.nu###mw-content-text > div > div[style^="position:fixed; bottom:0;left:0;right:0;width:100%;background:"]
 wiki.yjsnpi.nu#%#//scriptlet('abort-on-stack-trace', 'Function.prototype.toString', '/w/load.php?lang=ja&modules=codex-search-styles%2Cjquery%2Coojs%2C&skin=vector-2022&version=L58hf')
 wiki.yjsnpi.nu#%#//scriptlet("prevent-setTimeout", "()=>k(S(4")
+$script,~third-party,redirect-rule=noopjs,domain=wiki.yjsnpi.nu
 wiki.yjsnpi.nu#%#//scriptlet('spoof-css', '#mw-content-text div[style] a:is([href*="contents.fc2.com"],[href*="dmm.co.jp"])', 'font-size', '14px')
 wiki.yjsnpi.nu#%#//scriptlet('spoof-css', '#mw-content-text div[style] a:is([href*="contents.fc2.com"],[href*="dmm.co.jp"]) img', 'height', '128px')
 wiki.yjsnpi.nu#$##mw-content-text div[style] a:is([href*="contents.fc2.com"],[href*="dmm.co.jp"]) { font-size: 0 !important; }
 wiki.yjsnpi.nu#$##mw-content-text div[style] a:is([href*="contents.fc2.com"],[href*="dmm.co.jp"]) img { height: 0 !important; }
+$subdocument,redirect-rule=noopframe,domain=wiki.yjsnpi.nu
 @@||wiki.yjsnpi.nu^$image,xmlhttprequest,~third-party
 @@||wiki.yjsnpi.nu^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/190069
 gunauc.net#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com')
-!+ PLATFORM(ios, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=gunauc.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/188965
 ||kuji.xth.jp/ad-x-check.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/183252
+exploader.net#%#(()=>{let e=[];document.addEventListener("DOMContentLoaded",(()=>{const t=document.querySelector("body script").textContent.match(/"] = '(.*?)'/g);if(!t)return;t.forEach((t=>{const r=t.replace(/.*'(.*?)'/,"$1");e.push(r)}));const r=document.querySelector('.dl_button[href*="preview"]').href.split("?")[1];e.includes(r)&&(e=e.filter((e=>e!==r)));document.querySelectorAll(".dl_button[href]").forEach((t=>{let r=t.cloneNode(!0);r.href=t.href.replace(/\?.*/,`?${e[0]}`),t.after(r);let o=t.cloneNode(!0);o.href=t.href.replace(/\?.*/,`?${e[1]}`),t.after(o)}))}))})();
+exploader.net#%#//scriptlet('abort-current-inline-script', 'EventTarget.prototype.addEventListener', 'eval')
+exploader.net##article > div[style*="1120px"]
+||daotag.com/tag/$script,domain=exploader.net,important
+$image,redirect-rule=32x32-transparent.png,domain=exploader.net
+||daotag.com^$image,redirect=32x32-transparent.png,domain=exploader.net
 exploader.net#%#//scriptlet('remove-attr', 'href', 'a[style*="display:"][href^="https://al.dmm.co.jp"]', 'stay')
 @@||daotag.com/tag/$script,domain=exploader.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/179614
 kotobank.jp#%#//scriptlet('prevent-setTimeout', 'return')
-@@||g.doubleclick.net/gampad/ads$xmlhttprequest,domain=kotobank.jp
-@@||g.doubleclick.net/pagead/managed/js/gpt/*/pubads_impl.js$domain=kotobank.jp
-@@||g.doubleclick.net/tag/js/gpt.js$domain=kotobank.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/178919
 guitarmagazine.jp#$#.tp-backdrop { display: none !important; }
 guitarmagazine.jp#$#.tp-modal { display: none !important; }
@@ -770,8 +719,7 @@ hatenablog.com#@##adframe:not(frameset)
 mx2b.nan-net.jp###adblock_guide_mask
 mx2b.nan-net.jp##.adblock_guide_box
 ! https://github.com/AdguardTeam/AdguardFilters/issues/176276
-!+ PLATFORM(ios, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=intaa.net
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=intaa.net
 ! anti-adb
 success-corp.co.jp#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com')
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=success-corp.co.jp
@@ -793,8 +741,6 @@ blog.2nt.com#@#.AdSense
 shindanmaker.com#$#div[id^="div-gpt-"] { min-height: 1px !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/156135
 qa.crefan.jp#%#//scriptlet('abort-current-inline-script', 'onload', 'google_esf')
-!+ PLATFORM(ios, ext_android_cb)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,domain=qa.crefan.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/155441
 tters.jp#$##check-ad { height: 10px !important; position: absolute !important; left: -3000px !important; }
 tters.jp#@#ins.adsbygoogle[data-ad-client]
@@ -802,8 +748,6 @@ tters.jp#@#ins.adsbygoogle[data-ad-slot]
 tters.jp#@#.ad-section
 ! anti-adb on login
 pointi.jp#%#//scriptlet('abort-on-property-read', 'adBlockDetected')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pointi.jp/js_new/fuckadblock.min.js
 ! anti-adb script
 ||minorasu.basf.co.jp/shared/scripts/vendor/piano/tag_prod.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/138364
@@ -812,8 +756,7 @@ egotter.com#$#.adsense-container { height: 1px !important; }
 egotter.com#@#.adsense-container
 egotter.com#@#ins.adsbygoogle[data-ad-client]
 egotter.com#@#ins.adsbygoogle[data-ad-slot]
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=egotter.com
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,xmlhttprequest,redirect=googlesyndication-adsbygoogle,domain=egotter.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/152033
 puzzle-ch.com#$#ins.adsbygoogle { height: 5px !important; }
 puzzle-ch.com#@##adframe:not(frameset)
@@ -821,8 +764,6 @@ puzzle-ch.com#@#ins.adsbygoogle[data-ad-client]
 puzzle-ch.com#@#ins.adsbygoogle[data-ad-slot]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/151651
 memo.wiki,addchannel.net,beasoku.com,kakenhi.net,seesaa.net#%#//scriptlet('prevent-addEventListener', 'DOMContentLoaded', 'interstitialAd')
-memo.wiki,addchannel.net,beasoku.com,blog.housinkai.com,kakenhi.net,seesaa.net#@#body .interstitial-ad
-memo.wiki,addchannel.net,beasoku.com,blog.housinkai.com,kakenhi.net,seesaa.net#@#.interstitial-ad
 ||blog.seesaa.jp/visual/*/common/js/footer.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/148073
 lemino.docomo.ne.jp#%#//scriptlet('json-prune', 'ad_flg ad_url data.adData data.adTagUrl')
@@ -833,10 +774,11 @@ blog.2nt.com#@#.adspace
 ! https://github.com/AdguardTeam/AdguardFilters/issues/173271
 inkbrushpainting.work,bridalgown.work,contents-group.work,heisei-housewarming.work,liquidfoundation.work,nailcolor.work,studioglass.work,tapestry.work,teaceremony.work,weddinghall.work#%#//scriptlet('set-cookie', 'adset', 'off')
 inkbrushpainting.work,bridalgown.work,contents-group.work,heisei-housewarming.work,liquidfoundation.work,nailcolor.work,studioglass.work,tapestry.work,teaceremony.work,weddinghall.work#%#//scriptlet('set-cookie', 'adset2', 'off')
-@@||j.microad.net/js/compass.js$domain=contents-group.work
-@@||pdn.adingo.jp/p.js$domain=contents-group.work
-@@||static.criteo.net^$domain=contents-group.work
-@@||js.ad-stir.com/js/adstir.js$domain=contents-group.work
+$script,third-party,redirect-rule=noopjs,domain=inkbrushpainting.work|bridalgown.work|contents-group.work|heisei-housewarming.work|liquidfoundation.work|nailcolor.work|studioglass.work|tapestry.work|teaceremony.work|weddinghall.work
+||ad-stir.com/js/adstir.js$script,redirect-rule=noopjs
+||adingo.jp/p.js$script,redirect-rule=noopjs
+||criteo.net/js/ld/publishertag.js$script,redirect-rule=noopjs
+||microad.net/js/compass.js$script,redirect-rule=noopjs
 @@||bridalgown.work^$generichide
 @@||contents-group.work^$generichide
 @@||heisei-housewarming.work^$generichide
@@ -868,11 +810,6 @@ asobeans.jp#@#.ad_block
 ! https://github.com/AdguardTeam/AdguardFilters/issues/140596
 logworker.net#$##unblk { display: none !important; }
 logworker.net#$#.entry-content { display: block !important; }
-logworker.net#$#ins.adsbygoogle[data-ad-slot] { display: none !important; }
-logworker.net#@#ins.adsbygoogle[data-ad-client]
-logworker.net#@#ins.adsbygoogle[data-ad-slot]
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=logworker.net
-@@||pagead2.googlesyndication.com/pagead/managed/js/adsense/*/show_ads_impl_fy2021.js$domain=logworker.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/137316
 o-dan.net#%#//scriptlet('remove-class', 'visited', '#oRslt li a.visited', 'stay')
 o-dan.net#%#//scriptlet('prevent-setTimeout', 'oAdChk')
@@ -896,23 +833,21 @@ rocketnews24.com,youpouch.com#%#//scriptlet('remove-attr', 'id', '#div-gpt-ad-fo
 rocketnews24.com,youpouch.com#%#//scriptlet('remove-attr', 'id', '#div-gpt-ad-pagebottom')
 rocketnews24.com,youpouch.com#%#//scriptlet('remove-attr', 'id', '#div-gpt-ad-relatedbottom-1')
 @@||tpc.googlesyndication.com/simgad/$xmlhttprequest,domain=rocketnews24.com|youpouch.com
+||tpc.googlesyndication.com^$image,redirect=1x1-transparent.gif,domain=rocketnews24.com|youpouch.com,important
 @@||g.doubleclick.net/gampad/ads?$xmlhttprequest,domain=rocketnews24.com|youpouch.com
+||g.doubleclick.net/gampad/ads?$xmlhttprequest,removeparam=/^(cookie|ga_|u_)/,domain=rocketnews24.com|youpouch.com
 @@||sst.rocketnews24.com/gtm.js$script,~third-party
 @@||g.doubleclick.net/tag/js/gpt.js$domain=rocketnews24.com|youpouch.com
 @@||g.doubleclick.net/pagead/managed/js/gpt/*/pubads_impl.js$domain=rocketnews24.com|youpouch.com
 @@||fundingchoicesmessages.google.com^$script,domain=rocketnews24.com|youpouch.com
+||pagead2.googlesyndication.com/pagead/$script,redirect=googlesyndication-adsbygoogle,domain=rocketnews24.com|youpouch.com
 @@||youpouch.com^$generichide
 @@||rocketnews24.com^$generichide
+||googlesyndication.com/safeframe/$subdocument,redirect=noopframe,domain=rocketnews24.com|youpouch.com
+||fundingchoicesmessages.google.com^$script,redirect-rule=noopjs,domain=rocketnews24.com|youpouch.com
 rocketnews24.com,youpouch.com#%#//scriptlet('remove-class', 'lazy', 'img.lazy', 'complete')
 rocketnews24.com,youpouch.com#%#//scriptlet('remove-class', 'hidden_share', 'div[id^="post-"]')
 youpouch.com,rocketnews24.com#%#//scriptlet('set-attr', 'img[data-sco-src]', 'src', '[data-sco-src]')
-@@||openads-cdn.adsrvr.org/openadsjs/$domain=youpouch.com
-@@||googlesyndication.com/safeframe/$domain=rocketnews24.com|youpouch.com
-@@||tpc.googlesyndication.com/simgad/$image,domain=rocketnews24.com|youpouch.com
-@@||adservice.google.com/adsid/integrator.js$domain=rocketnews24.com|youpouch.com
-@@||rocketnews24.com/wp-content/themes/rocketnews/js/prebid.js$domain=rocketnews24.com|youpouch.com
-@@||adservice.google.*/adsid/integrator.js$domain=rocketnews24.com|youpouch.com
-@@||pagead2.googlesyndication.com/pagead/$script,domain=rocketnews24.com|youpouch.com
 !#safari_cb_affinity(privacy)
 @@||tpc.googlesyndication.com/simgad/$image,domain=rocketnews24.com
 !#safari_cb_affinity
@@ -921,12 +856,15 @@ blog-and-destroy.com###no-ads-msg
 blog-and-destroy.com##.affiliate-card
 blog-and-destroy.com#%#//scriptlet("abort-current-inline-script", "onload", "adsCount")
 ! https://github.com/brave/adblock-lists/pull/985
+!+ PLATFORM(windows, mac, android, cli, ext_chromium, ext_ublock)
+musenboya.com#%#//scriptlet("abort-current-inline-script", "navigator.brave")
 ! https://github.com/AdguardTeam/AdguardFilters/issues/131648
 gamemod.blog.fc2.com,helpsupport.blog.fc2.com#%#//scriptlet('prevent-setTimeout', '/adsbygoogle|clientHeight/')
 gamemod.blog.fc2.com,helpsupport.blog.fc2.com#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com', 'true', 'cors')
 ||fc2.com/h/e/l/helpsupport/min-tc.js$domain=helpsupport.blog.fc2.com
 gamemod.blog.fc2.com,helpsupport.blog.fc2.com###loading:empty
 gamemod.blog.fc2.com,helpsupport.blog.fc2.com#@#.AdContainer
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=helpsupport.blog.fc2.com|gamemod.blog.fc2.com,important
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=helpsupport.blog.fc2.com|gamemod.blog.fc2.com
 @@||gamemod.blog.fc2.com^$generichide
 @@||helpsupport.blog.fc2.com^$generichide
@@ -937,8 +875,6 @@ kledgeb.blogspot.com#%#//scriptlet("abort-current-inline-script", "document.getE
 @@||kledgeb.github.io/UbuntuKledgeb/JavaScript/GoogleAnalytics.js$domain=kledgeb.blogspot.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/130478
 kledgeb.blogspot.com#%#//scriptlet('prevent-fetch', 'pagead2.googlesyndication.com')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$xmlhttprequest,domain=kledgeb.blogspot.com
 ! https://jbbs.shitaraba.net/bbs/read.cgi/internet/25463/1652115193/524
 blog-and-destroy.com#%#//scriptlet('prevent-addEventListener', 'load', 'adsCount')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/130283
@@ -947,44 +883,38 @@ manga1001.*#%#//scriptlet('prevent-fetch', 'cdn.adschill.com')
 manga1001.*#%#//scriptlet("abort-current-inline-script", "document.querySelector", "_0x")
 manga1001.*#@#.c-ads
 manga1001.*#@#.body-top-ads
-@@||cdn.adschill.com/*/unit/*.js$domain=manga1001.*
 ! https://github.com/NanoMeow/QuickReports/issues/1326 ima3 rereirect doesn't fully work
 @@||imasdk.googleapis.com/js/sdkloader/ima3.js$domain=connectedgamestore.com
 ! manga sites anti-adb
+||i.imgur.com^$image,redirect=32x32-transparent.png,domain=syosetu.top
 ! https://kakomonn.com/shakaifukushi/questions
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=kakomonn.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/111528
 ma-bank.net#@#.ad_div
 ma-bank.net#@##ad_area
 ! Google Funding Choices
 fireembs.blog.jp,kansai-sanpo.com,friday.kodansha.co.jp#$#body { overflow: visible !important; }
 fireembs.blog.jp,kansai-sanpo.com,friday.kodansha.co.jp#$#body div.fc-ab-root:not(#style_important) { display: none !important; }
-@@||kansai-sanpo.com^$generichide
-@@||friday.kodansha.co.jp^$generichide
-@@||fireembs.blog.jp^$generichide
 ! playai.nu anti-adb
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=playai.nu,important
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=playai.nu
 ! anti-adb on articles
 coolpan.net#%#//scriptlet('prevent-addEventListener', 'error', 'adscript-error')
 coolpan.net#%#//scriptlet('set-constant', 'flgDisplay', 'false')
 coolpan.net#@#.ad-area:not(.ad-box, .text-ad)
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=coolpan.net,important
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,domain=coolpan.net
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=followcheck.itby.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/96832
 g-pc.info#%#//scriptlet('set-constant', 'adsbygoogle.loaded', 'true')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=g-pc.info
 ! https://github.com/AdguardTeam/AdguardFilters/issues/230492
 ! https://github.com/AdguardTeam/AdguardFilters/issues/103488
+||ad-stir.com/js/adstir.js$script,redirect=noopjs,domain=musenboya.com
+||i-mobile.co.jp/script/v1/spot.js$script,redirect=noopjs,domain=musenboya.com
+||nend.net/js/nendAdLoader.js$script,redirect=noopjs,domain=musenboya.com
 @@||musenboya.com^$generichide
 musenboya.com##.widget_pc_ad
 musenboya.com#%#//scriptlet('prevent-element-src-loading', 'script', 'imp-adedge.i-mobile.co.jp')
 musenboya.com#%#//scriptlet('prevent-element-src-loading', 'script', 'js.ad-stir.com')
-@@||ad-stir.com/js/adstir.js$domain=musenboya.com
-@@||js1.nend.net/js/nendAdLoader.js$domain=musenboya.com
-@@||imp-adedge.i-mobile.co.jp/script/v1/spot.js$domain=musenboya.com
-@@||ssp-bidapi.i-mobile.co.jp/api/v1/spot.ashx?$domain=musenboya.com
-@@||spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx?$domain=musenboya.com
 ! health.joyplot.com anti-adb
 ||health.joyplot.com/HealthWordsWiki/skin/foradblock.
 ! https://github.com/AdguardTeam/AdguardFilters/issues/90462
@@ -994,12 +924,6 @@ intaa.net#$##adunit-10 { display: block !important; height: 51px !important; }
 intaa.net#$##adunit-11 { display: block !important; height: 51px !important; }
 intaa.net#$##adsidetop { display: block !important; height: 51px !important; }
 intaa.net#$##adstop { display: block !important; height: 51px !important; }
-intaa.net##div[id^="adunit-"]:not(#adunit-10):not(#adunit-11)
-@@||googletagservices.com/tag/js/gpt.js$domain=intaa.net
-@@||g.doubleclick.net/tag/js/gpt.js$domain=intaa.net
-@@||g.doubleclick.net/pagead/managed/js/gpt/*/pubads_impl.js$domain=intaa.net
-@@||g.doubleclick.net/gampad/ads?$domain=intaa.net
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=intaa.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/90033
 @@||yoshidakenkou.net^$generichide
 yoshidakenkou.net##.adsbygoogle
@@ -1007,10 +931,9 @@ yoshidakenkou.net##.adsbygoogle
 battlecats-db.com#$#body { display: block!important; }
 battlecats-db.com#@#ins.adsbygoogle[data-ad-client]
 battlecats-db.com#@#ins.adsbygoogle[data-ad-slot]
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=battlecats-db.com
 ! for DNS
 battlecats-db.com#$#body[style="display: none;"] { display: block !important; }
-@@||pagead2.googlesyndication.com/pagead/*/show_ads_impl_$domain=battlecats-db.com
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=battlecats-db.com
 ! shopping-now.jp anti-adb
 @@||shopping-now.jp^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/85791
@@ -1020,19 +943,14 @@ modalina.jp#%#//scriptlet('abort-on-property-read', 'AdBlockLimitation')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/116093
 @@||realtime-chart.info^$generichide
 @@||sekai-kabuka.com^$generichide
+||googleads.g.doubleclick.net/pagead/ads?$subdocument,redirect=noopframe,domain=realtime-chart.info|sekai-kabuka.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/83022
 ouminews.net#$#.ad_unit.ad-unit.text-ad.text_ad.pub_300x250 { display: block !important; }
-ouminews.net#@#.ad_unit
-ouminews.net#@#.ad-unit:not(.textads)
-ouminews.net#@#.text-ad
-ouminews.net#@#.text_ad
-ouminews.net#@#.pub_300x250
 ! https://github.com/AdguardTeam/AdguardFilters/issues/81505
 crefan.jp#%#//scriptlet('prevent-setTimeout', 'objDef.resolve')
-@@||googlesyndication.com/pagead/show_ads.js$domain=crefan.jp
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=crefan.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/205064
 nihongo-pro.com#%#//scriptlet('prevent-element-src-loading', 'script', 'pagead2.googlesyndication.com')
+||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,important,domain=nihongo-pro.com
 @@||googlesyndication.com/pagead/js/adsbygoogle.js$script,domain=nihongo-pro.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/67394
 @@/assets/scripts/fab.js$domain=life-n.jp|point-news.jp
@@ -1040,54 +958,28 @@ nihongo-pro.com#%#//scriptlet('prevent-element-src-loading', 'script', 'pagead2.
 ||freemen.jp/wp-content/uploads/yIOefayFENNZ/$script
 ||freemen.jp/wp-content/uploads/gftpkzd.js
 @@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=freemen.jp
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,important,domain=freemen.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/87687
 @@||h-ken.net^$generichide
 h-ken.net#%#//scriptlet('set-constant', 'adBlockDetected', 'noopFunc')
-@@||js.ad-stir.com/js/adstir.js$domain=h-ken.net
-@@||ad.ad-stir.com/ad$domain=h-ken.net
-@@||js.ad-stir.com/js/adstir_magnify.js$domain=h-ken.net
 ! https://github.com/AdguardTeam/AdguardFilters/pull/61513/
 @@||my0nio.seesaa.net^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/211976
 ! https://github.com/AdguardTeam/AdguardFilters/issues/137690
 coron.tech#%#//scriptlet('remove-attr', 'class', '.quigo', 'stay')
 connect.coron.tech#%#//scriptlet('abort-current-inline-script', 'jQuery', 'decodeURIComponent')
-@@||ad.jp.ap.valuecommerce.com/servlet/jsbanner$domain=coron.tech
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=coron.tech
-coron.tech#@#.quigo
-coron.tech#@#ins.adsbygoogle[data-ad-client]
-coron.tech#@#ins.adsbygoogle[data-ad-slot]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/52566
 @@||ad-contents.jp^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/51076
 ap-siken.com,db-siken.com,fe-siken.com,itpassportsiken.com,nw-siken.com,pm-siken.com,sc-siken.com,sg-siken.com#$#.ad2 { display: none !important; }
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,domain=ap-siken.com|db-siken.com|fe-siken.com|itpassportsiken.com|nw-siken.com|pm-siken.com|sc-siken.com|sg-siken.com|fp1-siken.com|fp2-siken.com|fp3-siken.com|takken-siken.com
 fp1-siken.com,fp2-siken.com,fp3-siken.com,ap-siken.com,db-siken.com,fe-siken.com,itpassportsiken.com,nw-siken.com,pm-siken.com,sc-siken.com,sg-siken.com,takken-siken.com#%#//scriptlet('prevent-element-src-loading', 'script', 'adsbygoogle')
 fp1-siken.com,fp2-siken.com,fp3-siken.com,ap-siken.com,db-siken.com,fe-siken.com,itpassportsiken.com,nw-siken.com,pm-siken.com,sc-siken.com,sg-siken.com,takken-siken.com#%#//scriptlet('prevent-setTimeout', '_0x')
-fp1-siken.com,fp2-siken.com,fp3-siken.com,ap-siken.com,db-siken.com,fe-siken.com,itpassportsiken.com,nw-siken.com,pm-siken.com,sc-siken.com,sg-siken.com,takken-siken.com#@#ins.adsbygoogle[data-ad-client]
-fp1-siken.com,fp2-siken.com,fp3-siken.com,ap-siken.com,db-siken.com,fe-siken.com,itpassportsiken.com,nw-siken.com,pm-siken.com,sc-siken.com,sg-siken.com,takken-siken.com#@#ins.adsbygoogle[data-ad-slot]
-@@||fp1-siken.com^$generichide
-@@||fp2-siken.com^$generichide
-@@||fp3-siken.com^$generichide
-@@||ap-siken.com^$generichide
-@@||db-siken.com^$generichide
-@@||fe-siken.com^$generichide
-@@||itpassportsiken.com^$generichide
-@@||nw-siken.com^$generichide
-@@||pm-siken.com^$generichide
-@@||sc-siken.com^$generichide
-@@||sg-siken.com^$generichide
-@@||takken-siken.com^$generichide
-@@||pagead2.googlesyndication.com/pagead/managed/js/adsense/*/show_ads_impl_$script,domain=ap-siken.com|db-siken.com|fe-siken.com|itpassportsiken.com|nw-siken.com|pm-siken.com|sc-siken.com|sg-siken.com|fp1-siken.com|fp2-siken.com|fp3-siken.com|takken-siken.com
-@@||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$domain=ap-siken.com|db-siken.com|fe-siken.com|itpassportsiken.com|nw-siken.com|pm-siken.com|sc-siken.com|sg-siken.com|fp1-siken.com|fp2-siken.com|fp3-siken.com|takken-siken.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/49430
 applion.jp#@#.ads-ad
 applion.jp#$##adcheck.ads-ad { display: block!important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/35721
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||teachios.com^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/28910
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||ronron-blog.com^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/22654
 video.tv-tokyo.co.jp#@#.adspace
 video.tv-tokyo.co.jp#@#.ad-placeholder:not(#detect, #detect_ad_empire, #filter_ads_by_classname, .adsbox)
@@ -1097,17 +989,9 @@ video.tv-tokyo.co.jp#@#.ad-placeholder:not(#detect, #detect_ad_empire, #filter_a
 ! https://github.com/AdguardTeam/AdguardFilters/issues/21737
 380cc.cc#$##playertopads { height: 51px!important; position: absolute!important; left: -3000px!important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/20703
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||d-navi004.com^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/20116
-!+ PLATFORM(ios, ext_android_cb)
-@@||gagetmatome.com^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/9085
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-@@||repeat-drama.info^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/9082
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-@@||kyukyoku-matome.com^$generichide
 kyukyoku-matome.com##.widget_pc_ad
 ! https://github.com/AdguardTeam/AdguardFilters/issues/9068
 @@||mushinavi.com^$generichide
@@ -1267,13 +1151,6 @@ kyukyoku-matome.com##.widget_pc_ad
 !
 ! NOTE: placeholders on iOS
 ! Usually, IFRAME and IMG leftovers, which cannot be collapced like with browser extensions
-##img[src^="//i.moshimo.com/af/i/impression?"]
-##iframe[src^="https://go.mnaspm.com/"]
-##iframe[src^="https://ad.duga.jp/"]
-##img[src*="a8.net/"]
-##iframe[src^="https://ads.mediams.mb.softbank.jp/"]
-##iframe[src^="https://gallerieshub.com/"]
-##iframe[src^="https://rcm-fe.amazon-adsystem.com/"]
 ! uBO specific
 !---------------------------------------------------------------------------!
 !-------------- General javascript, CSS and HTML extensions ----------------!
@@ -1292,8 +1169,8 @@ kyukyoku-matome.com##.widget_pc_ad
 goldennews.blog.jp#%#//scriptlet('remove-node-text', 'script', 'selectRandomProduct')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/223378
 daily.co.jp#%#//scriptlet('trusted-replace-argument', 'Document.prototype.getElementById', '0', 'dspc-bottomRecommend', 'dspc-inread')
-!+ PLATFORM(windows, mac, android, cli, ios, ext_safari)
-daily.co.jp#%#(()=>{window.addEventListener("load",(()=>{const t=document.querySelector("#openwebSection"),e=document.querySelector("div[data-spot-id]");if(!e||!t)return;const d=e.getAttribute("data-spot-id");if(!d)return;var o;((t,e,d)=>{const o=document.createElement("div");o.setAttribute("data-spotim-module","conversation"),o.setAttribute("data-spot-id",t),o.dataset.postId=e,d.appendChild(o)})(d,Math.abs((o=document.title,[...o].reduce(((t,e)=>Math.imul(31,t)+e.charCodeAt(0)|0),0))),t);const a=document.createElement("script");a.setAttribute("src",`https://launcher.spot.im/spot/${d}`),a.setAttribute("async",""),document.head.appendChild(a)}));})();
+!+ NOT_PLATFORM(windows, mac, android, cli, ios, ext_safari)
+daily.co.jp#%#//scriptlet('trusted-create-element', 'head', 'script', '', '(()=>{window.addEventListener("load",(()=>{const t=document.querySelector("#openwebSection"),e=document.querySelector("div[data-spot-id]");if(!e||!t)return;const d=e.getAttribute("data-spot-id");if(!d)return;var o;((t,e,d)=>{const o=document.createElement("div");o.setAttribute("data-spotim-module","conversation"),o.setAttribute("data-spot-id",t),o.dataset.postId=e,d.appendChild(o)})(d,Math.abs((o=document.title,[...o].reduce(((t,e)=>Math.imul(31,t)+e.charCodeAt(0)|0),0))),t);const a=document.createElement("script");a.setAttribute("src",`https://launcher.spot.im/spot/${d}`),a.setAttribute("async",""),document.head.appendChild(a)}));})();')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/211472
 sports.tv.rakuten.co.jp#%#//scriptlet('json-prune', 'ads')
 sports.tv.rakuten.co.jp#%#//scriptlet('json-prune', 'result.ad_info')
@@ -1951,6 +1828,8 @@ _googlePlayNenkin_nenkin.apk.$document
 ://tokyodisney.*.com/*?lang=ja^$document
 /?type=lp001&afl=$document
 /?wt=*&adv=$document
+.xyz/*.apk|$document
+.com/chrome.apk|$document
 n.lat/login|$document
 .cn/auth/login.php?/realms/msweb/protocol/openid-connect/auth?client_id=moneySiteWeb&redirect_uri=https://www.aeon.co.jp/$document
 /?phone=(0101)-$document
@@ -2015,6 +1894,7 @@ _ap/signin*?_encoding=UTF8&openid.assoc_handle=jpflex&openid.claimed_id=&action=
 ://eki*.*.com/Personal/member/Login/index.php?oneTimeAccessID=$document
 .com/ae/login.php?openid.pape.max_auth_age=0&openid.return_to=%$document
 !
+/^https?:\/\/(?:j[ap]|qq)\d{4,8}\.[a-z]{6,8}\.[a-z]{2,10}\//$document,domain=agency|art|asia|auction|bar|beauty|beer|best|biz|bond|business|cam|cards|casa|click|cloud|coupons|courses|cv|digital|diy|fashion|food|forum|gay|guru|hair|info|life|live|living|link|ltd|my|ooo|property|pw|qpon|republican|rocks|run|sale|sbs|services|shop|skin|store|studio|support|surf|tattoo|tech|today|top|uno|watch|work,match-case
 /%F0%9D%90%A2%F0%9D%90%A7%F0%9D%90%9D%F0%9D%90%9E%F0%9D%90%B1.%F0%9D%90%A1%F0%9D%90%AD%F0%9D%90%A6%F0%9D%90%A5$document,domain=info|shop|top
 ://*.*.cn/jp|$document,domain=cn
 -or-jp.net/$document,domain=net
@@ -2063,16 +1943,7 @@ _co_jp.*.php$document,domain=cc|com
 /\.(?:club|cn|icu|top|pro|site|work)\/Personal\/member\/Login\/index\.php\?oneTimeAccessID=/$document,domain=club|cn|icu|top|pro|site|work
 ! https://github.com/AdguardTeam/FiltersCompiler/issues/254
 !
-/^https:\/\/[a-vx-z]*\.?[0-9a-z-][0-9a-z-][0-9a-z-]+\.[cno][eor][gmt]\/index\.php\?main_page=product_info&/$document
-/^https?:\/\/[jq][apq][0-9][0-9][0-9][0-9][0-9]?[0-9]?[0-9]?[0-9]?\.[a-z][a-z][a-z][a-z][a-z][a-z][a-z]?[a-z]?\.[a-z][a-z][a-z]?[a-z]?[a-z]?[a-z]?[a-z]?[a-z]?[a-z]?[a-z]?\//$document,domain=agency|art|asia|auction|bar|beauty|beer|best|biz|bond|business|cam|cards|casa|click|cloud|coupons|courses|cv|digital|diy|fashion|food|forum|gay|guru|hair|info|life|live|living|link|ltd|my|ooo|property|pw|qpon|republican|rocks|run|sale|sbs|services|shop|skin|store|studio|support|surf|tattoo|tech|today|top|uno|watch|work,match-case
-/^https:\/\/[a-z][a-z][a-z][a-z]?[a-z]?\.[a-z][a-z][a-z][a-z]+\.[a-z]+\/item-[0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z]\.html$/$document,match-case,domain=art|autos|baby|best|boats|buzz|cards|cfd|click|cyou|eu|fit|fun|guru|hair|homes|ink|lat|lol|mom|my|pics|qpon|quest|rest|sale|sbs|skin|today|top|wiki|work|world|xyz
-/^https:\/\/[a-z][a-z][a-z][a-z][a-z]?\.[a-z][a-z][a-z][a-z]+\.[a-z]+\/item-[0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z]\.html$/$document,match-case,domain=biz|blog|cc|cloud|club|info|life|live|me|one|online|shop|site|space|store
-/^https:\/\/[a-z][a-z][a-z][a-z]?[a-z]?\.[a-z][a-z][a-z][a-z]+\.[a-z]+\/item-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\.html$/$document,match-case,domain=art|autos|baby|best|boats|buzz|cards|cfd|click|cyou|eu|fit|fun|guru|hair|homes|ink|lat|lol|mom|my|pics|qpon|quest|rest|sale|sbs|skin|today|top|wiki|work|world|xyz
-/^https:\/\/[a-z][a-z][a-z][a-z]?[a-z]?\.[a-z][a-z][a-z][a-z]+\.[a-z]+\/item-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\.html$/$document,match-case,domain=biz|blog|cc|cloud|club|info|life|live|me|one|online|shop|site|space|store
-/^https:\/\/[ej][ac]\.[a-z][a-z][a-z][a-z]+\.[a-z]+\/item-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\.html$/$document,match-case,domain=art|autos|baby|best|biz|blog|boats|buzz|cards|cc|cfd|click|cloud|club|cyou|eu|fit|fun|guru|hair|homes|info|ink|lat|life|live|lol|me|mom|my|one|online|pics|qpon|quest|rest|sale|sbs|shop|site|skin|space|store|today|top|wiki|work|world|xyz
-/^https:\/\/[-0-9a-z][-0-9a-z][-0-9a-z][-0-9a-z][-0-9a-z][-0-9a-z][-0-9a-z]*\.com\/item-[0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z]\.html$/$document,match-case
-/^https:\/\/[0-9a-z][-0-9a-z][-0-9a-z]+\.[a-z][a-z][a-z][a-z][a-z]+\.[a-z][a-z][a-z]+\/product\/\[0-9][0-9][0-9][0-9][0-9]?[0-9]?[0-9]?\.html$/$domain=baby|blog|boats|bond|cam|casa|club|fun|homes|online|rest|sbs|shop|surf|top|website|yoga
-/^https:\/\/[0-9a-z][-0-9a-z][-0-9a-z][0-9a-z]+\.[a-z][a-z][a-z][a-z][a-z]+\.org\/product\/\[0-9][0-9][0-9][0-9][0-9]?[0-9]?[0-9]?\.html$/$domain=~openfoodfacts.org
+/^https:\/\/[-0-9a-z]{6,20}\.com\/item-[0-9A-Za-z]{10}\.html$/$document,match-case
 !---------------------------------------------------------------------------!
 !-------------- Rules for specific websites --------------------------------!
 !---------------------------------------------------------------------------!
@@ -2284,7 +2155,10 @@ dengekionline.com#?#div[class^="ArticleDetailBody-"][class$="_buttonList"]:has(>
 dengekionline.com##div[class$="rectangleBanner"]
 dengekionline.com##div[class^="InLead-"]
 ! aglint-disable no-invalid-modifiers
+!+ NOT_VALIDATE
+||socialxup.com/go/$urltransform=/go\/.*//
 ! aglint-enable no-invalid-modifiers
+||socialxup.com^$removeheader=location
 socialxup.com#%#//scriptlet('prevent-refresh')
 socialxup.com#%#//scriptlet('remove-node-text', 'script', '/location\..+xdepot.*/')
 socialxup.com#%#//scriptlet('prevent-window-open', '_blank')
@@ -2371,6 +2245,8 @@ volleyballking.jp##.free-input-container:has(a[href^="https://www.video.unext.jp
 emogram.sankei.com##div.area-kyujinbox
 matsukiyococokara-online.com##.p-section__inner[class$="-000"]:has(> div.p-contentblock > div.p-bgc div.p-contentblock__box > div.p-bnrlist > div[id^="div-gpt-ad"])
 ! aglint-disable no-invalid-modifiers
+!+ NOT_VALIDATE
+||vw.mangaz.com/navi/$urltransform=/navi(\/\d+(?:\/i:\d+)?)/virgo\/view\$1/
 ! aglint-enable no-invalid-modifiers
 mangaz.com#%#//scriptlet('trusted-click-element', '#instWrapper > div > a.btn')
 /network-config.json$domain=soraraw.net|soraraw.site|rawfree.top|mangaruu.com|trogiupnhanh.com|wakuraw.com|klmanga.cloud
@@ -2500,6 +2376,10 @@ javmix.tv###main > div.pop--excl > div[style*="margin: 0 auto 50px auto;"]
 doujinantena.net,momon-ga.la,javmix.tv##.pop--excl > div[style]:has(> div[id^="prm_ad"])
 posfie.com,togetter.com##.amazon_bulk_box
 ! aglint-disable no-invalid-modifiers
+!+ NOT_VALIDATE
+||pdftoshokan.com/window.location.href$urltransform=/window\.location\.href//
+!+ NOT_VALIDATE
+||pdftoshokan.com/manga/window.location.href$urltransform=/manga\/window\.location\.href//
 ! aglint-enable no-invalid-modifiers
 pdftoshokan.com#%#//scriptlet('trusted-replace-argument', 'parseFloat', '0', '1800000000000', '/^(179\d{10}|null)$/')
 pdftoshokan.com#%#//scriptlet('trusted-replace-argument', 'Number', '0', '1800000000000', '/^179\d{10}$/')
@@ -2593,11 +2473,16 @@ solispia.com#$#.site-top-space__inner { min-height: 0 !important; }
 solispia.com#%#//scriptlet('prevent-addEventListener', 'DOMContentLoaded', 'SolispiaRewardedAdGate.init')
 [$path=/\/[a-z]+\/\d+\/ad$/]solispia.com#%#//scriptlet('trusted-replace-node-text', 'script', 'backToTitle', '/document\.addEventListener\(\'DOMContentLoaded\', function[\S\s]+?const novelId\s*=\s*(\d+);\s*const targetUrl\s*=.+?novel\\\/\d+";[\S\s]+?SolispiaRewardedAdGate\.init\(\{\s*cancelUrl: backToTitle[\S\s]+/', '!async function(){const e=$1,t=`https://solispia.com/novel/${e}`,o=document.querySelector(\'meta[name="csrf-token"]\')?.getAttribute("content")||"";try{const a=await fetch(`/api/ad/rewarded/start/${e}`,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":o,"X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({})}),i=await a.json();if(!i?.ok)return;await(n=5e3+Math.floor(1e3*Math.random())+500,new Promise((e=>setTimeout(e,n))));const d=await fetch("/api/ad/rewarded/complete",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":o,"X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({challenge_id:i.challenge_id,unlock_token:i.unlock_token,event_key:i.event_key,novel_id:e,ad_meta:{}})}),s=await d.json();s?.ok&&(window.location.href=t)}catch(e){}var n}();')
 solispia.com##.ad-large-a
+||m.media-amazon.com/images/I/$image,redirect=1x1-transparent.gif,domain=fo76db.com
 fo76db.com#$##fo-ad-modal { display: none !important; }
 fo76db.com#$#body.swiper { overflow: auto !important; position: static !important; }
 fo76db.com#%#//scriptlet('trusted-replace-node-text', 'script', 'ads', '/ ads\.map[\S\s\n]+?join\(\'\'\)/', '')
 fo76db.com##body > div#toast ~ *:not(div, link, script)
 ! aglint-disable no-invalid-modifiers
+!+ NOT_VALIDATE
+/?yaab_go=$urltransform=/\?yaab_go=.+//,domain=genshin-soku.com|monhan-soku.com|xn--gckdevd5myivf.site|xn--o9j0bk1l6d1bnv1as45bb2j.com|yamiisoku.com
+!+ NOT_VALIDATE
+/?catalog_visit=$urltransform=/\?catalog_visit=.+//,domain=genshin-soku.com|monhan-soku.com|xn--gckdevd5myivf.site|xn--o9j0bk1l6d1bnv1as45bb2j.com|yamiisoku.com
 ! aglint-enable no-invalid-modifiers
 genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45bb2j.com,yamiisoku.com#%#//scriptlet('trusted-suppress-native-method', 'DOMParser.prototype.parseFromString', '/<[Aa]/')
 genshin-soku.com,monhan-soku.com,xn--gckdevd5myivf.site,xn--o9j0bk1l6d1bnv1as45bb2j.com,yamiisoku.com#%#//scriptlet('prevent-fetch', 'method:POST')
@@ -3040,6 +2925,7 @@ gamewith.jp##._area > a[href*=".onelink.me/"]
 ||walkerplus.com/asset/diy/images/shared/mvtk_630_100x2.webp
 gdm.or.jp##.archive_ad_pressrelease
 gdm.or.jp##.parallax-container
+||ad-cdn0.lemino.docomo.ne.jp^$media,redirect=noopmp4-1s
 ||image.excite.co.jp/jp/realestate/images/banner/
 kako.5ch.io,roote.ekispert.net##div[style="width: 300px; height: 250px;"]
 manabitimes.jp##.a--ads-by-google
@@ -3857,6 +3743,7 @@ goisu.net##.adM
 tver.jp#%#//scriptlet('json-prune', 'ads')
 tver.jp#%#//scriptlet('json-prune', 'data.adData')
 tver.jp#%#//scriptlet('adjust-setTimeout', '/nrWrapper\(\)|n\.setTimeoutIds_\.has\(i\)/', '10000')
+||cdn-ads.api.tv-tokyo.co.jp^$media,redirect=noopmp4-1s
 gigazine.net#$##entry-form { display: none !important; }
 gigazine.net#$##entry-text { display: block !important; }
 kankomie.or.jp##.top-pr
@@ -3938,6 +3825,7 @@ baseballchannel.jp##.post-adv-text
 baseballchannel.jp##.pc_adv
 money.smt.docomo.ne.jp##div[id^="companies-detail-banner-ad-"]
 vitup.jp##.mh-posts-1
+||i.socdm.com^$media,redirect=noopmp4-1s
 ||imgbbs.dtn.jp/adv-$script
 imgbbs.dtn.jp##.panel-default:last-child
 asian-oyaji.com,himatubushitrend.com###preview_dispAffi
@@ -4297,6 +4185,7 @@ hamachan.info##div[id^="hamac-"]
 hamachan.info##.Infeed
 tomoyuki65.com##.post-list-card > div[class="post-list cf"]:has(> ins.adsbygoogle)
 ngauge.jp##div.widget:has(> div.dp_text_widget > p > ins.adsbygoogle)
+||cu-ad.tbs.co.jp^$media,redirect=noopmp4-1s
 gofile-douga.com,twidouga.net,les-koko.com,anige-sokuhouvip.com##div[id^="bnc_ad"]
 emonzyaku.com##.entry-content > h4:has(table a[href^="https://hb.afl.rakuten.co.jp/ichiba/"])
 emonzyaku.com##.entry-content > p[style^="text-align:"]
@@ -4307,6 +4196,7 @@ rokemoba.com##.p-blogParts.post_content > p[style="text-align: center;"]:has(+ d
 rokemoba.com##.p-blogParts.post_content > div.is-style-bg_main_thin
 inkyagamer.com###media_image-9
 hikkoshizamurai.jp##.stickyFooter
+||cu-cdn-ad-v3.ntv.co.jp^$media,redirect=noopmp4-1s
 hamic.ai##.ht-banner
 hamic.ai##.afi-block
 sirabee.com##div[data-newsy-ad-name]
@@ -10227,6 +10117,7 @@ ehime-np.co.jp##.superbnr_box
 ibarakinews.jp###_popIn_recommend_top_1 + br + .bnrs.w340
 minpo.jp##.ads300\*250
 minpo.jp##.ads730
+||glssp.net/GL_AD/$script,redirect=noopjs,domain=xn--u9j5h1btf1ez99qnszei5c8ws.com
 sirabee.com,medibang.com,arban-mag.com##.side-banner
 ||rmp.rakuten.co.jp/js/aa.js
 recipe.rakuten.co.jp##.bt_app-ad_area
@@ -10454,6 +10345,7 @@ b.hatena.ne.jp##.centerarticle-aside-ad
 b.hatena.ne.jp##[class^="entrylist-ad-"]
 ||moeruhtaiken.doorblog.jp^$subdocument,~third-party
 zigsow.jp##.panel-banner
+||fensi.plus/store-ad.js$script,redirect=noopjs,domain=real-sports.jp
 eroangle.club##.article > div.clear + div.clear + h3.frontTitle ~ article.excerpt_pick:has(~ div.clear + h3.frontTitle + article.excerpt_pick + div.clear)
 eroangle.club#?#.article > h3.frontTitle:contains(お勧めサイト[PR])
 ||telegra.ph/file/$domain=ero-shame.club|eroangle.club|erogazoo.net
@@ -10485,6 +10377,7 @@ hisshobon.com,ictmakes.com##.tcd_ad_widget
 ckworks.jp###headAD
 ckworks.jp##div[style^="width:960px;height:320px"]
 ||every-night-love.com^$image,third-party
+||affiliate.dtiserv.com/image/dti/default128.jpg$image,redirect=32x32-transparent.png
 ||excite.co.jp/jp/ad/
 newsclip.be,sp.uta-net.com###header_banner
 buskita.com,city.hiroshima.lg.jp,city.kitahiroshima.hokkaido.jp,town.yoichi.hokkaido.jp,sp.uta-net.com###footer_banner
@@ -10613,6 +10506,7 @@ adacomi.com##table[width="910"]
 chiebukuro.yahoo.co.jp###lrecArea
 chiebukuro.yahoo.co.jp##div[class^="ErrorTypes_errorTypes__searchZeroHits__"] > div.SSContainer
 chiebukuro.yahoo.co.jp##div[class*="SearchResults_searchResults__"][data-device="smartphone"] > section[class*="SSContainer_SSContainer__"][role="complementary"] > ul[class^="SSContainer_SSContainer__list__"]
+||k-img.com/script/libs/kkkns.des/jack.js$script,redirect=noopjs
 ||k-img.com/images/renet/ad/$domain=kakaku.com
 ||kakaku.com/script/itemview/RdmReviewAd.js
 bbs.kakaku.com#$##moduleFixedBnr[style^="height"] { height: auto !important; }
@@ -12455,8 +12349,8 @@ youpouch.com##.widget_text:first-child
 !
 ! https://github.com/AdguardTeam/AdguardFilters/issues/116832
 ! Duck DNS phishing domains
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-/^https?:\/\/[0-9a-z-][0-9a-z-][0-9a-z-][0-9a-z-][0-9a-z-]+\.duckdns/$document,domain=duckdns.org
+!+ NOT_PLATFORM(ios, ext_android_cb, ext_safari, ext_chromium_mv3, ext_ublock)
+/^https?:\/\/[0-9a-z-]{5,12}\.duckdns/$document,domain=duckdns.org
 !
 !
 blog.livedoor.jp###main > .column-inner > .column-inner-2 > span[style="font-size: 85%;"] + table[cellpadding="0"][cellspacing="0"]:has(> tbody > tr > td > a[href^="https://al."][target="_blank"] > img.pict)
@@ -12662,8 +12556,6 @@ lifehacker.jp#$#[class][data-ranking="amazon"] { display: none !important; }
 lifehacker.jp#$#div[class^="ranking_"] > div[class^="ranking_sRanking_Nav_"]:has(> div[data-ranking="weekly"] + div[data-ranking="amazon"]) + div[class^="ranking_sRanking_ListContainer_"] { transform: none !important; }
 lifehacker.jp#$#div[class^="ranking_"] > div[class^="ranking_sRanking_Nav_"] > div[data-ranking="weekly"] { color: #1b9b6f !important; fill: #1b9b6f !important; }
 lifehacker.jp#$#div[class^="ranking_"] > div[class^="ranking_sRanking_Nav_"] > div[data-ranking="weekly"]::after { transform: none !important; }
-!+ PLATFORM(android, ios, ext_ff, ext_ublock)
-lifehacker.jp#$#div[class^="ranking_"] > div[class^="ranking_pRanking_List"]:has(> ol[data-ranking="weekly"] + div[class^="ranking_pRanking_List_Wrapper"] > ol[data-ranking="amazon"]) { transform: none !important; }
 !
 ! video.fc2.com - sync liaoningmovie.net in Chinese filters
 ||video.fc2.com/ad_rentangle.php
@@ -12717,13 +12609,13 @@ itest.5ch.io,itest.bbspink.com##.res_ad
 itest.bbspink.com##div[class^="sproutad_"]
 itest.5ch.io,itest.bbspink.com##[class*="js-ads-content-top_"]
 !
-!+ PLATFORM(ios, ext_safari)
-/\.com\/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\/[0-9a-z][0-9a-z][0-9a-z][0-9a-z][0-9a-z]?[0-9a-z]?\/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\.jpg/$image,~third-party,domain=matomeantena.com|nullpoantenna.com
+!+ NOT_PLATFORM(ios, ext_safari)
+/\.com\/[0-9a-f]{10}\/[0-9a-z]{4,6}\/[0-9a-f]{14}\.jpg/$image,~third-party,domain=matomeantena.com|nullpoantenna.com
 chichi-pui.com##section:has(> div.c-section-title-button > a[href^="/fanza/"])
 chichi-pui.com##section:has(> .c-section-title-button + .p-fanza-item-cards)
 chichi-pui.com##.p-image-cards__item:has(> a.gtm-event-click)
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-kokopyon.net##.topentry_text
+!+ NOT_PLATFORM(ios, ext_android_cb, ext_safari)
+kokopyon.net#%#//scriptlet('remove-attr', 'href', '.topentry_text a', 'stay')
 !+ NOT_OPTIMIZED
 ||livedoor.blogimg.jp/ld_manga/imgs/
 !+ NOT_OPTIMIZED
@@ -12735,38 +12627,15 @@ service.webgoto.net##a[href^="https://www.amazon.co.jp"][target="_blank"]
 ! https://github.com/AdguardTeam/AdguardForiOS/issues/2315
 ! https://github.com/AdguardTeam/AdguardFilters/issues/179893
 ! TODO: remove the rule when the issue is fixed
-!+ PLATFORM(ios)
-yahoo.co.jp#%#(()=>{window.YadsTimelineManager=function(){return{insertAd:function(){}}};})();
-gaccom.jp##.bukken-list
-gaccom.jp##.realestate-list
-gaccom.jp##.recipe-side-img-area
 !+ NOT_OPTIMIZED
 ||yimg.jp/bdv/
 ! https://github.com/AdguardTeam/AdguardFilters/issues/166410
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-minkou.jp##.mod-ad
 ! https://github.com/AdguardTeam/AdguardFilters/issues/35721
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-teachios.com##.adsbygoogle
 ! https://github.com/AdguardTeam/AdguardFilters/issues/28910
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-ronron-blog.com##.adsbygoogle
 ! https://github.com/AdguardTeam/AdguardFilters/issues/20703
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-d-navi004.com##.adsbygoogle
 ! https://github.com/AdguardTeam/AdguardFilters/issues/20116
-!+ PLATFORM(ios, ext_android_cb)
-gagetmatome.com##.adsbygoogle
 ! https://github.com/AdguardTeam/AdguardFilters/issues/9091
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-wakudan.seesaa.net##.adsbygoogle
 ! https://github.com/AdguardTeam/AdguardFilters/issues/9078
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-gtoys.blog.fc2.com##.adsbygoogle
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-gtoys.blog.fc2.com###adleft
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-gtoys.blog.fc2.com###adright
 !
 ! Special rules for AdGuard websites' test pages. The only purpose of these
 ! rules is to make test pages work so that users could verify that AdGuard
@@ -12775,12 +12644,10 @@ gtoys.blog.fc2.com###adright
 !+ NOT_OPTIMIZED
 adguard.info,adguard.com,adguard.app##.hello_from_adguard_japanese
 ! Detect of using AdGuard products
-!+ PLATFORM(windows, mac, android, cli, ios) NOT_OPTIMIZED
-adguard.info,adguard.com,adguard.app##.hello_from_adguard_apps
+!+ NOT_PLATFORM(windows, mac, android, cli, ios, ext_ublock) NOT_OPTIMIZED
+adguard.info,adguard.com,adguard.app##.hello_from_adguard_ext
 ! Detect HTTPS filtering
 ! Detect Advanced Protection of AdGuard for iOS
-!+ PLATFORM(ios) NOT_OPTIMIZED
-adguard.info,adguard.com,adguard.app#$#.hello_from_adguard_advanced_protection_ios { display: none !important; }
 !
 !---------------------------------------------------------------------------!
 !-------------- Fixing filtration errors (false-positive) ------------------!
@@ -12814,8 +12681,6 @@ adverts.ie#@#.my_ads
 @@||impact-ad.jp/ul_cb/ad?$domain=cosme.net
 ! https://github.com/AdguardTeam/AdguardFilters/issues/239337
 s.mxtv.jp#%#//scriptlet('prevent-element-src-loading', 'script', 'securepubads.g.doubleclick.net/tag/js/gpt.js')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||securepubads.g.doubleclick.net/tag/js/gpt.js$domain=s.mxtv.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/238404
 getnavi.jp#@#.hide_ad
 ! https://blog.nicovideo.jp/niconews/549
@@ -12832,19 +12697,16 @@ blog.nicovideo.jp#@#[name^="google_ads_iframe"]
 ! In case of a DNS block
 oricon.co.jp#%#//scriptlet('googletagservices-gpt')
 ! Error with "ページにアクセスできません"
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||imasdk.googleapis.com/js/sdkloader/ima3.js$domain=sp.nicovideo.jp
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima3,domain=sp.nicovideo.jp
 ! broken and adwall
 solispia.com#@##adModal
 solispia.com#@#.ad-title
-@@||googlesyndication.com/safeframe/$domain=solispia.com
-@@||g.doubleclick.net/tag/js/gpt.js$domain=solispia.com
-@@||g.doubleclick.net/pagead/managed/js/gpt/*/pubads_impl.js$domain=solispia.com
-@@||g.doubleclick.net/gampad/ads?$xmlhttprequest,domain=solispia.com
 ! https://x.com/Kdroidwin1/status/2065423011742941504
 news.mynavi.jp#%#//scriptlet('prevent-addEventListener', 'DOMContentLoaded', 'registration_guide_modal')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/231290
 pc.moppy.jp#@#img[width="468"][height="60"]
+!+ PLATFORM(ext_chromium, ext_edge, ext_opera)
+@@||click.linksynergy.com/fs-bin/$domain=pc.moppy.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/231168
 @@||faq-widget.nakanohito.jp/faqwidget.js$domain=keio-passport.co.jp
 @@||support-beacon.nakanohito.jp/widget/faqview$domain=keio-passport.co.jp
@@ -12877,8 +12739,7 @@ okazurand.net,nihon-bijo-zukan.com#%#//scriptlet('href-sanitizer', 'a[href^="htt
 ! https://github.com/AdguardTeam/AdguardFilters/issues/213269
 drill-planet.kobun.co.jp#@#body[onbeforeunload="return myFunction()"]
 ! https://jp.nexon.com/ngm/?gm=talesweaver broken DL
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||bs.nakanohito.jp/b3/bi.js$domain=nexon.com
+||nexon.com/ngm/?gm=$removeparam=gm
 ! https://github.com/AdguardTeam/AdguardFilters/issues/211118
 @@||s-ad.rmp.rakuten.co.jp/ad$domain=24.rakuten.co.jp
 ! fix reward
@@ -12929,9 +12790,9 @@ nogizaka46-matome.jp#@##headerafficode
 ||taboola.com^$domain=pashplus.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/184080
 tver.jp#%#//scriptlet('google-ima3')
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima3,domain=tver.jp,important
 ! https://gd.gesoten.com/m/ap-ecnavi-games/mypage
-!+ PLATFORM(ios, ext_android_cb)
-@@||imasdk.googleapis.com/js/sdkloader/ima3.js$domain=gd.gesoten.com
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima3,domain=gd.gesoten.com
 ! self-link
 @@||goonews.jp/common/img/sub/right/g0121_goonet_ryutsu_bnr_h.jpg
 ! https://github.com/AdguardTeam/AdguardFilters/issues/176181
@@ -12940,12 +12801,11 @@ etude000.com#@#.top-ad
 tennisclassic.jp#@#.ad-sp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/239027
 ! https://github.com/tofukko/filter/issues/97
+||g.doubleclick.net/tag/js/gpt.js$redirect=googletagservices-gpt,domain=phileweb.com
 ! hiding contents
 fob.jp#@#.widget_swell_ad_widget
 ! fix error
 famitsu.com#%#//scriptlet('set-constant', 'TagProvider.cleanup', 'noopFunc')
-!+ PLATFORM(ios, ext_android_cb)
-@@||impact-ad.jp/fh/showad_$script,domain=famitsu.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/178884
 @@||pagead2.googlesyndication.com/gampad/ads$domain=youpouch.com
 ! Recommend hidden
@@ -12972,8 +12832,6 @@ rankingoo.net#@#.widget_swell_ad_widget
 ! https://github.com/AdguardTeam/AdguardFilters/issues/164921
 plaza.rakuten.co.jp#@#img[width="320"][height="50"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/161236
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||fashionpost.jp/article/wp-content/themes/fashionpost/assets/php/ads.php
 ! https://github.com/AdguardTeam/AdguardFilters/issues/159565
 ameblo.jp#@#img[width="240"][height="400"]
 ! ranking
@@ -12989,18 +12847,17 @@ ameblo.jp#@#img[width="240"][height="400"]
 @@||serving.stat-rock.com/*/placements/$xmlhttprequest,domain=ordermaid.ai
 @@||vdapp.nend.net/*/video/ad/vast/$xmlhttprequest,domain=ordermaid.ai
 @@||nend.net^$media,domain=ordermaid.ai
+||nend.net^$media,redirect=noopmp4-1s,domain=ordermaid.ai,important
 ! https://github.com/AdguardTeam/AdguardFilters/issues/155403
 @@||tumadouga.jp/assets/ads/member$image,~third-party
 ! https://github.com/AdguardTeam/AdguardFilters/issues/155404
 @@||tuma.jp/gazou/assets/ads/member.jpg$image,~third-party
 ! https://github.com/AdguardTeam/AdguardFilters/issues/155149
 vk.sportsbull.jp#%#//scriptlet('remove-class', 'hidden-by-ima', '#vid1_html5_api')
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima3,domain=vk.sportsbull.jp,important
 @@||koshien-live.net/*/adtag.xml$xmlhttprequest,domain=vk.sportsbull.jp
-vk.sportsbull.jp#%#//scriptlet('json-prune', 'data.adData')
-@@||pubads.g.doubleclick.net/gampad/ads?*&url=https%3A%2F%2Fvk.sportsbull.jp$domain=imasdk.googleapis.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/154639
-@@||g.doubleclick.net/tag/js/gpt.js$domain=oricon.co.jp
-@@||g.doubleclick.net/pagead/managed/js/gpt/*/pubads_impl.js$domain=oricon.co.jp
+||g.doubleclick.net/tag/js/gpt.js$script,redirect=googletagservices-gpt,domain=oricon.co.jp
 ! https://jbbs.shitaraba.net/bbs/read.cgi/internet/25463/1618326670/170
 @@||jiji.com/ad/img/$~third-party
 ! unbreak own books
@@ -13012,8 +12869,6 @@ vk.sportsbull.jp#%#//scriptlet('json-prune', 'data.adData')
 ! https://github.com/AdguardTeam/AdguardFilters/issues/152349
 panasonic.biz#@#.ad-result
 ! https://github.com/AdguardTeam/AdguardFilters/issues/151633
-@@||pdn.adingo.jp/p.js$domain=dailynewsonline.jp
-@@||pdn.adingo.jp/asset/close-interstitial.svg$domain=dailynewsonline.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/150818
 @@||asahicom.jp/ad/js/video/ytpfp.js$domain=asahi.com
 @@||logly.co.jp/lift$domain=www.asahi.com
@@ -13152,8 +13007,6 @@ torisetsu.biz#@#.ad_item
 @@||mmaaxx.com/get_s2s_param/s2s.js$domain=avokazu.com
 avokazu.com#@#a[href^="http://click.dtiserv2.com/"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/122491
-!+ PLATFORM(ios, android, ext_android_cb)
-@@||lp.p.pia.jp/feature/rss/ad.xml
 ! unhide link to by the goods https://magazine.jp.square-enix.com/top/comics/detail/9784757570801/
 magazine.jp.square-enix.com#@#a[href^="http://ad2.trafficgate.net/"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/120603
@@ -13193,6 +13046,7 @@ osusume.mynavi.jp#@#.ad-widget
 @@||adcdn.goo.ne.jp/images/pix/$script,domain=nttdocomo.co.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/78094
 real-sports.jp#%#//scriptlet('prevent-element-src-loading', 'script', 'adsbygoogle')
+||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=googlesyndication-adsbygoogle,important,domain=real-sports.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/95739
 @@||cxad.cxense.com/adserver/search$domain=gizmodo.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/8873
@@ -13256,8 +13110,6 @@ komachi.yomiuri.co.jp#@#._popIn_recommend_article_ad_reserved
 ! https://github.com/AdguardTeam/AdguardFilters/issues/78861
 @@||rmp.rakuten.co.jp/ads/$domain=edy.rakuten.co.jp
 ! https://github.com/AdguardTeam/AdguardFilters/issues/75227
-!+ PLATFORM(ios, ext_safari)
-@@||anymind360.com/js/*/ats.js
 ! https://github.com/AdguardTeam/AdguardFilters/issues/62583
 @@||proto2ad.durasite.net/A-affiliate2/mobile$script,domain=ok.goo-net.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/55775
@@ -13266,15 +13118,11 @@ hs-exp.jp##ins.adsbygoogle
 @@||hearthstone.exp.jp/ads/$image,domain=hs-exp.jp
 @@||hs-exp.jp/ads/$image,font,~third-party
 ! https://github.com/AdguardTeam/AdguardFilters/issues/53900
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||cmnw.jp^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/47520
 @@||static.rebates.jp/img/*_300x250.
 ! https://github.com/AdguardTeam/AdguardFilters/issues/41967
 @@||order.shopping.yahoo.co.jp/cgi-bin/order-form$document
 ! https://github.com/AdguardTeam/AdguardFilters/issues/41169
-!+ PLATFORM(ios, ext_safari, ext_android_cb)
-@@||moppy.jp^$~script,~image,~stylesheet,domain=moppy.jp
 !
 @@||nazolog.com^$generichide
 @@||dietnavi.com/ad_images/$image,domain=dietnavi.com

@@ -1769,6 +1769,167 @@ def compile_advanced_surrogates(cache: Path, list_order: list[str] | None = None
 
 
 
+def cookie_ascii_domain(domain: str):
+    domain = domain.strip().lower().rstrip(".")
+    if not domain or domain == "*":
+        return None
+    try:
+        domain = domain.encode("idna").decode("ascii")
+    except UnicodeError:
+        return None
+    if not re.fullmatch(r"[a-z0-9.-]+", domain) or domain.startswith((".", "-")) or domain.endswith((".", "-")):
+        return None
+    return domain
+
+
+def cookie_split_domain_option(value: str):
+    positive: list[str] = []
+    negative: list[str] = []
+    dropped_positive = False
+    for raw in value.split("|"):
+        raw = raw.strip()
+        if not raw:
+            continue
+        excluded = raw.startswith("~")
+        domain = raw[1:] if excluded else raw
+        if domain == "*":
+            continue
+        unsupported = "/" in domain or "*" in domain or domain.startswith("[")
+        normalized = None if unsupported else cookie_ascii_domain(domain)
+        if unsupported or not normalized:
+            if excluded:
+                return None
+            dropped_positive = True
+            continue
+        (negative if excluded else positive).append(normalized)
+    if dropped_positive and not positive:
+        return None
+    return sorted(set(positive)), sorted(set(negative))
+
+
+def cookie_extract_simple_host(pattern: str):
+    match = re.match(r"^\|\|([^/^|]+)", pattern)
+    if not match or "*" in match.group(1):
+        return None
+    return cookie_ascii_domain(match.group(1))
+
+
+_COOKIE_TYPE_WORDS = {
+    "script", "image", "stylesheet", "css", "font", "media", "xmlhttprequest", "xhr",
+    "fetch", "ping", "beacon", "websocket", "other", "object", "object-subrequest",
+    "subdocument", "frame", "document", "doc", "main_frame", "sub_frame",
+}
+
+
+def compile_cookie_rules(cache: Path, lists: list[str]) -> dict:
+    """Compile the safely enforceable subset of AdGuard `$cookie` rules.
+
+    The MAIN-world document.cookie hook provides immediate anti-adblock and
+    anti-tracking protection for JavaScript-visible cookies. Regex and exact
+    cookie names are supported; maxAge rewrites are intentionally skipped
+    because they are modification rules rather than blocking rules.
+    """
+    entries: list[dict] = []
+    exceptions: list[dict] = []
+    stats = Counter()
+    seen: set[str] = set()
+
+    for source in lists:
+        path = cache / source
+        if not path.exists():
+            local = ROOT / "filters" / source
+            if not local.exists():
+                continue
+            path = local
+        for raw in path.read_text(errors="ignore").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("!") or "$cookie" not in line.lower():
+                continue
+            allow = line.startswith("@@")
+            effective = line[2:] if allow else line
+            pattern, options_text = split_raw_options(effective)
+            if not options_text:
+                stats["no-options"] += 1
+                continue
+            names: list[dict] = []
+            domains: set[str] = set()
+            not_domains: set[str] = set()
+            target_hosts: set[str] = set()
+            unsupported = False
+            for option in split_modifier_options(options_text):
+                lower = option.strip().lower()
+                name = lower[1:] if lower.startswith("~") else lower
+                if name == "cookie":
+                    names.append({"bare": True})
+                elif name.startswith("cookie="):
+                    value = option.split("=", 1)[1].strip()
+                    if ";" in value:
+                        unsupported = True
+                        stats["maxage-rewrite"] += 1
+                    elif value.startswith("/") and value.endswith("/") and len(value) > 2:
+                        regex = value[1:-1]
+                        try:
+                            re.compile(regex)
+                        except re.error:
+                            unsupported = True
+                            stats["bad-regex"] += 1
+                        else:
+                            names.append({"regex": regex})
+                    elif re.fullmatch(r"[A-Za-z0-9_.$+-]{1,120}", value):
+                        names.append({"name": value})
+                    else:
+                        unsupported = True
+                        stats["complex-name"] += 1
+                elif name.startswith(("domain=", "from=")):
+                    parsed = cookie_split_domain_option(option.split("=", 1)[1])
+                    if parsed is None:
+                        unsupported = True
+                        stats["unsupported-domain"] += 1
+                    else:
+                        domains.update(parsed[0])
+                        not_domains.update(parsed[1])
+                elif name.startswith("to="):
+                    parsed = cookie_split_domain_option(option.split("=", 1)[1])
+                    if parsed is None or parsed[1]:
+                        unsupported = True
+                        stats["unsupported-to"] += 1
+                    else:
+                        target_hosts.update(parsed[0])
+                elif name in {"match-case", "important", "third-party", "3p", "first-party", "1p"}:
+                    continue
+                elif name in _COOKIE_TYPE_WORDS or name == "all":
+                    continue
+                else:
+                    unsupported = True
+                    stats["unsupported-option"] += 1
+            if unsupported or not names:
+                stats["skipped"] += 1
+                continue
+            simple_target = cookie_extract_simple_host(pattern.strip()) if pattern.strip() else None
+            if simple_target:
+                target_hosts.add(simple_target)
+            elif pattern.strip() and pattern.strip() != "*":
+                unsupported = True
+            if unsupported:
+                stats["complex-target"] += 1
+                continue
+            for spec in names:
+                entry = {
+                    "targetHosts": sorted(target_hosts),
+                    "domains": sorted(domains),
+                    "notDomains": sorted(not_domains),
+                    **spec,
+                }
+                key = json.dumps(entry, sort_keys=True, separators=(",", ":"))
+                if key in seen:
+                    stats["duplicate"] += 1
+                    continue
+                seen.add(key)
+                (exceptions if allow else entries).append(entry)
+                stats["exceptions" if allow else "entries"] += 1
+    return {"entries": entries, "exceptions": exceptions, "stats": dict(stats)}
+
+
 def compile_advanced_removeparams(cache: Path, list_order: list[str] | None = None) -> dict:
     """Compile uBO `$removeparam` rules for the Advanced extension.
 
@@ -3978,6 +4139,11 @@ def main() -> int:
     removeparams["permissions"] = permission_rules
     removeparams["navigationBlock"] = navigation_blocks
     removeparams["networkBlock"] = network_blocks
+    cookie_rules = compile_cookie_rules(cache, list(config["lists"]))
+    removeparams["cookieBlock"] = {
+        "entries": cookie_rules["entries"],
+        "exceptions": cookie_rules["exceptions"],
+    }
     removeparams["surrogateRedirects"] = {
         resource: [name, args]
         for resource, (name, args) in sorted(SURROGATE_REDIRECTS.items())

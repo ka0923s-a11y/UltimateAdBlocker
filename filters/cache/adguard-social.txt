@@ -1,10 +1,10 @@
-! Checksum: EROSIVR2WK49g5VDvKu5ww
-! Diff-Path: ../patches/4/4-s-1798225823-3600.patch
+! Checksum: vG35BpEPQNN+lcd5q5q/Gw
+! Diff-Path: ../patches/4/4-s-1798420231-3600.patch
 ! Title: AdGuard Social Media filter
 ! Description: Filter for social media widgets such as 'Like' and 'Share' buttons and more.
-! Version: 2.1.37.7
-! TimeUpdated: 2026-12-25T19:09:12+00:00
-! Expires: 5 days (update frequency)
+! Version: 2.1.37.8
+! TimeUpdated: 2026-12-28T01:09:59+00:00
+! Expires: 10 days (update frequency)
 ! Homepage: https://github.com/AdguardTeam/AdGuardFilters
 ! License: https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE
 !
@@ -366,11 +366,7 @@ dizipal.org,diziyoutv.com#$#body .twitter-share { display: block !important; wid
 yaya0506.com#$#.share-any { display: none !important; }
 yaya0506.com#$#body { border-top: 0 !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/148136
-123telugu.com#$#.cat-tags { display: none !important; }
-123telugu.com#$#.post-page-content { padding-bottom: 0 !important; }
 ! fix share buttons in the header
-debate.com.mx#$#header { height: auto !important; }
-debate.com.mx#$#body { padding-top: 70px !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/169782
 tuasaude.com#$#.article-share { visibility: hidden !important; }
 ! https://github.com/AdguardTeam/AdguardFilters/issues/144141
@@ -1052,6 +1048,7 @@ tagesspiegel.de###main-content article ul:has(> li > a[href^="https://facebook.c
 blick.ch##div[class^="Social__"]
 techmaniacs.gr##.border-slate-200 > div.items-center:has(> a[aria-label="Facebook share"])
 prtimes.jp##button[aria-label="リンクをコピー"]
+prtimes.jp##button[aria-label$="いいね！する"] ~ div[aria-hidden="true"]:empty
 nishinippon.co.jp##.gap-x-4.gap-y-2.max-lg\:justify-end button[aria-pressed="false"]:has(path[d^="M6 7.76758C5.51189 7.27946 5.51197 6.48816 6 6L11.1162 0.616209C11.604"])
 embed.acast.com##button[aria-controls="ShareContainer"]
 igeeksblog.com##div[data-app-toolbar="true"] .gap-1\.5:has(path[d="M15 3h6v6"])
@@ -2230,6 +2227,9 @@ mt.today,antonovsad.ru##.sidebar-social
 antonovsad.ru##.btn-action_share
 cordis.europa.eu##.container-full .t-margin-bottom-30:has(> #sharethispage)
 paxnews.com##.news-article-main-grid > div.border-bottom:has(> ul.share-links)
+[$domain=/lorabettvhd\d+\.shop/]##.nk-post-share > div[style="margin-left:auto; margin-right:5px"]
+[$domain=/betist\d+tv\.live/]##.nk-post-share > div[style="margin-left:auto; margin-right:5px"]
+[$domain=/betivotv\d+\.com/]##.nk-post-share > div[style="margin-left:auto; margin-right:5px"]
 greekherald.com.au##.wpb_wrapper:has(> .tdb_single_post_share)
 theplayerstribune.com##figure[data-mm-type] ~ div[class^="style_"]:has(g[fill-rule] > path[d^="M18.75 0L8.125 10.709 9.658 12.247"])
 datenbank.nwb.de##.icon-share-alt
@@ -2249,7 +2249,7 @@ qz.com##.flex-nowrap.gap-2.group:has(> a[title^="Share to"])
 flamis.gr##.td-is-sticky > div.wpb_wrapper > div.vc_row:has(div.td-post-sharing)
 mezha.ua,mezha.media##.post_social_wrapper
 webgradients.com##.index_page__social_container
-portalporn.net##.smi
+cityparkgames.com,portalporn.net##.smi
 hyperts.net###profile
 ggscore.com##.news-soc
 ggscore.com##.n_share
@@ -5354,6 +5354,8 @@ xn--pckua2a7gp15o89zb.com##.c-articleShare
 ysklog.net##article .yarpp-related-website
 m.timesofindia.com##.floatingwhatsapp
 instamod.net##.gmr-share
+[$domain=/yavasgir\d+\.(com|live)/]##button[data-tab-id="video-share"]
+[$domain=/cimcime\d+\.(com|live)/]##button[data-tab-id="video-share"]
 fullxcinema1.com##button[data-tab-id="video-share"]
 windows101tricks.com##.elementor-widget-uael-social-share
 st-andrews.ac.uk##.article-header__meta-share
@@ -14891,8 +14893,6 @@ auto.ru#?#.Review__footer-col:has(> div.ReviewShare)
 !
 !
 ! Rambler
-rambler.ru##div[data-blocks="content_info"] + div[class^="container-"]
-rambler.ru#%#//scriptlet('remove-in-shadow-dom', 'div[data-blocks="content_info"] + div[class^="container-"]')
 !
 !+ NOT_OPTIMIZED
 qiita.com##nav[aria-label="Breadcrumb trail"] ~ div:has(> div > button[aria-label="Share on Facebook"])
@@ -14916,8 +14916,6 @@ vogue.co.jp,vogue.*##div[class^="SplitScreenContentHeaderNativeShareButton-"]
 leggo.it,ajunews.com##.share_sticky
 !+ NOT_OPTIMIZED
 mdpr.jp##ul[class$="articleDetail__snsList"]
-!+ PLATFORM(ios, ext_android_cb, android)
-vikna.tv##.section-share
 !+ NOT_OPTIMIZED
 vnexpress.net###header_sticky .block_share_sticky > .item_social
 !+ NOT_OPTIMIZED
@@ -14952,8 +14950,6 @@ boldsky.com##div[class^="one-head-share"]
 gorod.gov.spb.ru##.icon-main-share
 !+ NOT_OPTIMIZED
 dailymail.co.uk##.share-comment
-!+ PLATFORM(ios, ext_android_cb, android)
-pixivision.net##.amsp__share-buttons
 !+ NOT_OPTIMIZED
 apusapps.com##.share-layer
 !+ NOT_OPTIMIZED
@@ -14964,8 +14960,6 @@ ringon.site###shared_block
 store.charle.co.jp###item_sns
 !+ NOT_OPTIMIZED
 store.ponparemall.com##.jsSocialButton
-!+ PLATFORM(ios, ext_android_cb, android)
-waranote.livedoor.biz##.section-box > ul.article-button
 !+ NOT_OPTIMIZED
 gunosy.com##.fb_button
 !+ NOT_OPTIMIZED
@@ -14984,64 +14978,28 @@ rbbtoday.com##.header-toolbar.is-fixed
 m.ynet.co.il##iframe[src*=".youtube.com/subscribe_embed?"]
 !+ NOT_OPTIMIZED
 kinarino.jp##.l-sub__share-buttons
-!+ PLATFORM(ios, ext_android_cb, android)
-theconversation.com##.content-social-distribution
+!+ NOT_PLATFORM(ios, ext_android_cb, android)
+theconversation.com##.content-social-distribution > *
 !+ NOT_OPTIMIZED
 m.timesofindia.com##div[class][data-ga^="ATF_share|"]
-!+ PLATFORM(ios, ext_android_cb, android)
-rg.ru##div[data-artid][id="rgb_header__fast-access"]
 !+ NOT_OPTIMIZED
 realsound.jp##ul[class^="sns_bts"]
 !+ NOT_OPTIMIZED
 news18.com##div[class*="Footer_newftrshare_"]
-!+ PLATFORM(ios, ext_android_cb, android)
-duniaku.idntimes.com###share-panel
 !+ NOT_OPTIMIZED
 m.sabah.com.tr##.social-fixed
 !+ NOT_OPTIMIZED
 m.hurriyet.com.tr##.social-fixed-bar
-!+ PLATFORM(ext_android_cb, ios, android)
-bigbangnews.com##.articulo__redes
+!+ NOT_PLATFORM(ios, ext_android_cb)
+meduza.io###DailySubscriber
 !+ NOT_OPTIMIZED
 medyaloji.net,a24.com.tr##.share_3lu
 !+ NOT_OPTIMIZED
 m.gunes.com##.fixed-interaction-bar
-!+ PLATFORM(ext_android_cb, ios, android)
-thecode.media##.post-social-links
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-luzernerzeitung.ch##.social > li
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-rpgbot.net##.shareit
 !+ NOT_PLATFORM(windows, mac, android, cli)
 kinopoisk.ru##.block_social
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-bikeradar.com##.share-buttons
-!+ PLATFORM(ios, ext_android_cb, ext_safari, mac)
-forbes.com##.social-icon
-!+ PLATFORM(ext_ff, ext_opera, ios, ext_android_cb, ext_ublock)
-gametimers.it,blogthetech.com##.td-post-sharing
 !+ NOT_PLATFORM(windows, mac, android, cli)
 gazeta.ru##.article-share-name
-!+ PLATFORM(ios, android, ext_android_cb)
-barmer.de##.sidebar > .siteactions
-!+ PLATFORM(ios, ext_android_cb)
-bildderfrau.de##.article--sticky
-!+ PLATFORM(ios, android, ext_android_cb)
-9to5google.com,9to5mac.com,9to5toys.com,dronedj.com,electrek.co##.sharedaddy
-!+ PLATFORM(android, ios)
-dzen.ru#?#.ui-lib-drawer-context-menu__scrollable > button[type="button"]:has(> span.ui-lib-context-menu__item-text-container > span[class]:contains(Поделиться))
-!+ PLATFORM(android, ios)
-drive2.ru#?#.c-block:has(> div[data-slot="share.root"])
-!+ PLATFORM(android, ios)
-finance.yahoo.co.jp#?#div[class^="_"]:has(> ul > li > a[href="#"][target="_blank"][aria-label^="Facebook"])
-!+ PLATFORM(android, ios)
-e1.ru#?#div[data-sticky-id="bottomStickyElement"] > div[class] > button[class*=" "] + button[class*=" "]:has(> span[class] > svg[width][fill="none"])
-!+ PLATFORM(android, ios)
-j-cast.com#?##entry-content > div.align-justify:has(> div.align-inner-box > div.entry-share-btns)
-!+ PLATFORM(android, ios)
-gurugurulog.com#?#.content > nav.section-box > ul.article-button > li.article-twitter:upward(2)
-!+ PLATFORM(android, ios)
-finance.rambler.ru#?#div[class^="container-"] > div[class^="container-"]:has(> amp-social-share)
 ! https://github.com/AdguardTeam/AdguardFilters/issues/202625
 ! https://github.com/AdguardTeam/AdguardFilters/issues/168228
 ! https://github.com/AdguardTeam/AdguardFilters/issues/179384
@@ -15055,15 +15013,13 @@ betanews.com##.social-links-wrap
 !
 !+ NOT_OPTIMIZED
 adguard.info,adguard.com,adguard.app##.hello_from_adguard_social
-!+ PLATFORM(windows, mac, android, cli, ios) NOT_OPTIMIZED
-adguard.info,adguard.com,adguard.app##.hello_from_adguard_annoyances_apps
+!+ NOT_PLATFORM(windows, mac, android, cli, ios, ext_ublock) NOT_OPTIMIZED
+adguard.info,adguard.com,adguard.app##.hello_from_adguard_annoyances_ext
 ! Detect of using AdGuard products
-!+ PLATFORM(windows, mac, android, cli, ios) NOT_OPTIMIZED
-adguard.info,adguard.com,adguard.app##.hello_from_adguard_apps
+!+ NOT_PLATFORM(windows, mac, android, cli, ios, ext_ublock) NOT_OPTIMIZED
+adguard.info,adguard.com,adguard.app##.hello_from_adguard_ext
 ! Detect HTTPS filtering
 ! Detect Advanced Protection of AdGuard for iOS
-!+ PLATFORM(ios) NOT_OPTIMIZED
-adguard.info,adguard.com,adguard.app#$#.hello_from_adguard_advanced_protection_ios { display: none !important; }
 !
 !-------------------------------------------------------------------------------!
 !-------------- General hiding rules -------------------------------------------!
@@ -16782,12 +16738,6 @@ hardreset.info#$##modal-facebook { display: none !important; }
 hardreset.info#$#.modal-backdrop { display: none !important; }
 hardreset.info#$#body { overflow: visible!important; }
 !
-!+ PLATFORM(ios, ext_android_cb, android)
-indianexpress.com##.social-icon
-!+ PLATFORM(ios, ext_android_cb)
-unn.com.ua##body > div.fancybox-opened
-!+ PLATFORM(ios, ext_android_cb)
-unn.com.ua##body > div.fancybox-opened + div.fancybox-overlay
 !
 lvnews.org.ua,tenews.org.ua#$##ourSocial { display: none!important; }
 lvnews.org.ua,tenews.org.ua#$#.modal-backdrop { display: none!important; }
@@ -16937,8 +16887,6 @@ chunithm.sega.jp#@#.sns-share
 ! https://github.com/AdguardTeam/AdguardFilters/issues/212760
 retail.ru#%#//scriptlet('set-constant', 'Ya', 'emptyObj')
 retail.ru#%#//scriptlet('set-constant', 'Ya.share2', 'noopFunc')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||yastatic.net/share2/share.js$domain=retail.ru
 ! https://github.com/AdguardTeam/AdguardFilters/issues/212294
 petra.gov.jo#@#.addthis_inline_share_toolbox
 ! https://x.com/Gm66WAaWZLxs9Ku/status/1959851852473983038
@@ -16948,8 +16896,6 @@ sklep.ebilet.pl#@#.share-box
 ! lexlege.pl - broken website, scroll doesn't work and some elements are not displayed
 lexlege.pl#%#//scriptlet('trusted-set-constant', 'gapi', '{"plusone": {}}')
 lexlege.pl#%#//scriptlet('set-constant', 'gapi.plusone.render', 'noopFunc')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||apis.google.com/js/plusone.js$domain=lexlege.pl
 ! https://github.com/AdguardTeam/AdguardFilters/issues/204919
 hn.cz#@#.article-sharing
 ! https://github.com/AdguardTeam/AdguardFilters/issues/204861
@@ -16957,8 +16903,6 @@ nationalgeographic.pt#@#.socialmedia
 ! https://github.com/AdguardTeam/AdguardFilters/issues/204699
 rkf.online#%#//scriptlet('set-constant', 'Ya', 'emptyObj')
 rkf.online#%#//scriptlet('set-constant', 'Ya.share2', 'noopFunc')
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||yastatic.net/share2/share.js$domain=rkf.online
 ! https://github.com/AdguardTeam/AdguardFilters/issues/204664
 @@||scotusblog.com/_static/??/wp-content/themes/*/public/assets/app.css,/wp-content/plugins/add-to-any/addtoany.min.css
 ! https://github.com/AdguardTeam/AdguardFilters/issues/203945
@@ -17040,12 +16984,6 @@ rirekisho.yagish.jp#@#.sns_list
 foodboom.de#@#.fb-page
 ! https://github.com/AdguardTeam/AdguardFilters/issues/178951
 ! https://github.com/AdguardTeam/AdguardFilters/issues/175631
-dizipal.org,diziyoutv.com#@#.facebook-like
-dizipal.org,diziyoutv.com#@#.facebook-share
-dizipal.org,diziyoutv.com#@#a[href^="https://www.facebook.com/sharer.php"]
-dizipal.org,diziyoutv.com#@#.twitter-share
-dizipal.org,diziyoutv.com#@#body .twitter-share-button
-@@||platform.twitter.com/js/button.*.js$domain=diziyoutv.com|dizipal.org
 ! https://github.com/AdguardTeam/AdguardFilters/issues/175374
 smashballoon.com#@##sb_instagram
 ! https://github.com/AdguardTeam/AdguardFilters/issues/174462
@@ -17097,8 +17035,7 @@ novabrasilfm.com.br#@#.share-buttons
 ! https://github.com/AdguardTeam/AdguardFilters/issues/158639
 aiyifan.tv#@#.share-top
 ! https://github.com/AdguardTeam/AdguardFilters/issues/158567
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||addthis.com/js/*/addthis_widget.js$domain=stagecoachbus.com
+||addthis.com/js/*/addthis_widget.js$script,redirect=noopjs,domain=stagecoachbus.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/158073
 advocatechannel.com#@#.share-buttons
 ! https://twitter.com/fubako/status/1685269283956531200
@@ -17164,8 +17101,6 @@ googlewatchblog.de,euro.hr#@##facebook-icon
 ! https://github.com/AdguardTeam/AdguardFilters/issues/138359
 gartic.io#@#.socialNetworks
 ! https://github.com/AdguardTeam/AdguardFilters/issues/137619
-!+ NOT_PLATFORM(windows, mac, android, cli, ext_chromium)
-@@||static.addtoany.com/menu/page.js$domain=stomp.straitstimes.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/137719
 bilibili.com#@#.share-wrap
 ! https://github.com/AdguardTeam/AdguardFilters/issues/136739
@@ -17430,8 +17365,6 @@ techgame.pl#@##share-container
 ! https://github.com/AdguardTeam/AdguardFilters/issues/60149
 @@||cio.com.br/wp-content/plugins/add-to-any/addtoany.min.css
 ! https://github.com/AdguardTeam/AdguardFilters/issues/56769
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||reddit.com/r/*/social_media_
 ! wyborcza.pl - incorrect blocking
 wyborcza.pl,wyborcza.biz#@#.socialBar
 ! https://github.com/AdguardTeam/AdguardFilters/issues/58357
@@ -17444,8 +17377,6 @@ bat.com#@#.socialbutton:not(.dropdown-menu.pull-right)
 ! https://github.com/AdguardTeam/AdguardFilters/issues/56129
 png.is,nohat.cc#@#.socialshare
 ! https://github.com/AdguardTeam/AdguardFilters/issues/54891
-!+ PLATFORM(ios, ext_android_cb, ext_safari)
-@@||onet.pl^$generichide
 ! https://github.com/AdguardTeam/AdguardFilters/issues/54986
 pzonline.com#@#.social_fix
 ! https://github.com/AdguardTeam/AdguardFilters/issues/54894
@@ -17534,8 +17465,6 @@ soundiiz.com#@#.social-row
 ! https://github.com/AdguardTeam/AdguardFilters/issues/34187
 sme.sk#@#.share-box
 ! https://github.com/AdguardTeam/AdguardFilters/issues/34093
-fxhome.com#@#a[href^="https://twitter.com/intent/tweet?"]
-fxhome.com#@#a[href^="https://www.facebook.com/sharer/sharer.php"]
 ! https://github.com/AdguardTeam/AdguardFilters/issues/33845
 @@||addthis.com/js/*/addthis_widget.js$domain=dummies.com
 ! https://github.com/AdguardTeam/AdguardFilters/issues/33315
@@ -17622,8 +17551,6 @@ dronedj.com#@#.header-social
 @@||vk.com/share.php$domain=tahc.ru
 @@||vk.com/js/api/share.js$domain=tahc.ru
 ! https://forum.adguard.com/index.php?threads/25711/
-!+ PLATFORM(android, ext_android_cb, ios)
-hurriyet.com.tr#@#.social-line
 ! https://forum.adguard.com/index.php?threads/25162/
 @@||facebook.com/restserver.php?*.getStats&$domain=agsat.com.ua
 ! https://github.com/AdguardTeam/AdguardFilters/issues/6695

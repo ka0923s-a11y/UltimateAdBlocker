@@ -1,26 +1,26 @@
 {
   "advanced": {
-    "bytes": 7394818,
-    "cspRules": 119,
-    "cssRules": 6168,
+    "bytes": 7950743,
+    "cspRules": 121,
+    "cssRules": 6000,
     "headerBlockRules": 53,
-    "inlineRules": 411,
+    "inlineRules": 410,
     "methodBlockRules": 32,
     "navigationBlockRules": 242,
-    "networkBlockRules": 5842,
+    "networkBlockRules": 6659,
     "permissionRules": 9,
-    "proceduralRules": 7907,
-    "removeparamRules": 274,
+    "proceduralRules": 7864,
+    "removeparamRules": 2916,
     "replaceRules": 75,
-    "rules": 46690,
-    "scriptletRules": 25301,
+    "rules": 49914,
+    "scriptletRules": 25276,
     "uritransformRules": 23,
     "urlskipRules": 234
   },
   "blockers": {
     "Ads": {
-      "bytes": 17543001,
-      "rules": 112933,
+      "bytes": 17131202,
+      "rules": 111024,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -47,8 +47,8 @@
       ]
     },
     "Annoyances": {
-      "bytes": 14955657,
-      "rules": 62791,
+      "bytes": 14715040,
+      "rules": 62367,
       "sources": [
         "adguard-base.txt",
         "adguard-annoyances.txt",
@@ -61,8 +61,8 @@
       ]
     },
     "Cosmetic": {
-      "bytes": 9216846,
-      "rules": 37828,
+      "bytes": 8160546,
+      "rules": 35790,
       "sources": [
         "adguard-base.txt",
         "easylist.txt",
@@ -90,8 +90,8 @@
       ]
     },
     "Privacy": {
-      "bytes": 4281344,
-      "rules": 36824,
+      "bytes": 8898732,
+      "rules": 74833,
       "sources": [
         "easyprivacy.txt",
         "adguard-tracking.txt",
@@ -102,7 +102,7 @@
       ]
     },
     "PrivacyPlus": {
-      "bytes": 16301402,
+      "bytes": 16271921,
       "rules": 150000,
       "sources": [
         "easyprivacy.txt",
@@ -117,8 +117,8 @@
       ]
     },
     "Security": {
-      "bytes": 8600820,
-      "rules": 66280,
+      "bytes": 8600549,
+      "rules": 66278,
       "sources": [
         "phishing-filter.txt",
         "adguard-base.txt",
@@ -126,7 +126,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-28T01:49:13+00:00",
+  "generatedAt": "2026-12-28T04:01:58+00:00",
   "maxRulesPerBlocker": 150000,
-  "rulesVersion": "d17277fe4c9557c02e8cf92d638757f5a7057baf7681ec720608be88457dd0aa"
+  "rulesVersion": "8289b463eb2584d86d43448114c029bf54b1073f53e48682677b5651fc3ae88f"
 }
